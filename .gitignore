@@ -1,0 +1,10 @@
+.env
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.cache/
+data/
+# Quiz content is local (bind-mounted in Docker); only the example theme is versioned.
+quizzes/*
+!quizzes/example/

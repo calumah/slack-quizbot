@@ -1,0 +1,17 @@
+# Test fixture: 12 generated questions.
+theme: movies
+lang: fr
+title: Cinéma
+questions:
+  - {question: 'Cinéma 1?', choices: [a, b, c, d], answer: 0}
+  - {question: 'Cinéma 2?', choices: [a, b, c, d], answer: 1}
+  - {question: 'Cinéma 3?', choices: [a, b, c, d], answer: 2}
+  - {question: 'Cinéma 4?', choices: [a, b, c, d], answer: 3}
+  - {question: 'Cinéma 5?', choices: [a, b, c, d], answer: 0}
+  - {question: 'Cinéma 6?', choices: [a, b, c, d], answer: 1}
+  - {question: 'Cinéma 7?', choices: [a, b, c, d], answer: 2}
+  - {question: 'Cinéma 8?', choices: [a, b, c, d], answer: 3}
+  - {question: 'Cinéma 9?', choices: [a, b, c, d], answer: 0}
+  - {question: 'Cinéma 10?', choices: [a, b, c, d], answer: 1}
+  - {question: 'Cinéma 11?', choices: [a, b, c, d], answer: 2}
+  - {question: 'Cinéma 12?', choices: [a, b, c, d], answer: 3}

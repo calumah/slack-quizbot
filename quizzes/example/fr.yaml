@@ -1,0 +1,33 @@
+# Example quiz in French: same theme as en.yaml, its questions are written independently.
+theme: example
+lang: fr
+title: Exemple
+difficulty: easy
+questions:
+  - question: Quel fleuve traverse Paris ?
+    choices: [La Loire, La Seine, Le Rhône, La Garonne]
+    answer: 1
+    source: https://fr.wikipedia.org/wiki/Seine
+
+  - question: Lesquels de ces nombres sont pairs ?
+    choices: ["4", "7", "10", "15"]
+    answer: [0, 2]
+    time: 15
+
+  - question: À quel pays appartient ce drapeau ?
+    image: images/flag.png
+    image_alt: Un drapeau tricolore vertical
+    choices: [Roumanie, Andorre, Tchad, Moldavie]
+    answer: 2
+    difficulty: hard
+    explanation: Le Tchad ! Il est presque identique à celui de la Roumanie, dont le bleu est juste un peu plus clair.
+
+  - question: Combien de pattes a une araignée ?
+    choices: ["6", "8", "10", "12"]
+    answer: 1
+    time: 10
+
+  - question: Qui a écrit « Les Misérables » ?
+    choices: [Émile Zola, Victor Hugo, Gustave Flaubert, Honoré de Balzac]
+    answer: 1
+    explanation: Victor Hugo, publié en 1862.

@@ -1,0 +1,20 @@
+# Test fixture: 15 generated questions.
+theme: movies
+lang: en
+title: Movies
+questions:
+  - {question: 'Movies 1?', choices: [a, b, c, d], answer: 0}
+  - {question: 'Movies 2?', choices: [a, b, c, d], answer: 1}
+  - {question: 'Movies 3?', choices: [a, b, c, d], answer: 2}
+  - {question: 'Movies 4?', choices: [a, b, c, d], answer: 3}
+  - {question: 'Movies 5?', choices: [a, b, c, d], answer: 0}
+  - {question: 'Movies 6?', choices: [a, b, c, d], answer: 1}
+  - {question: 'Movies 7?', choices: [a, b, c, d], answer: 2}
+  - {question: 'Movies 8?', choices: [a, b, c, d], answer: 3}
+  - {question: 'Movies 9?', choices: [a, b, c, d], answer: 0}
+  - {question: 'Movies 10?', choices: [a, b, c, d], answer: 1}
+  - {question: 'Movies 11?', choices: [a, b, c, d], answer: 2}
+  - {question: 'Movies 12?', choices: [a, b, c, d], answer: 3}
+  - {question: 'Movies 13?', choices: [a, b, c, d], answer: 0}
+  - {question: 'Movies 14?', choices: [a, b, c, d], answer: 1}
+  - {question: 'Movies 15?', choices: [a, b, c, d], answer: 2}

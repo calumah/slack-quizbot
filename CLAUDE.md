@@ -1,0 +1,76 @@
+# QuizBot — notes for Claude
+
+Live Slack quiz bot (Bolt for Python, async, Socket Mode). Questions are posted with A/B/C/D buttons,
+votes stay secret until the timer ends, then answers, winners and a speed-based leaderboard are revealed.
+
+## Language rule
+
+- **Everything in the repo is written in English**: code, comments, docstrings, logs, error messages,
+  tests, commit messages, `manifest.json`, docs, `.env.example`.
+- The only exceptions:
+  - the `fr` catalog in `quizbot/i18n.py` (user-facing bot strings are translated, `en` is the default);
+  - quiz content in `quizzes/**/*.yaml`: each file holds questions in its own `lang`
+    (`quizzes/en/` and `quizzes/fr/` today). English and French question sets are written
+    independently (different questions and counts are fine; don't just translate).
+- The user talks to Claude in French; answer in French, but write files in English.
+- Any new user-facing string goes through `i18n.t(lang, key, ...)` with a key in **both** `en` and `fr`.
+
+## Layout
+
+| Path | Role |
+|---|---|
+| `app.py` | Bolt handlers: `/quiz` subcommands (`list` with per-language totals, `start`, `schedule`, `unschedule`, `stop`, `lang`), button clicks, per-channel language |
+| `quizbot/quizzes.py` | Recursive scan (`scan` → `Catalog` of `Theme`s), YAML validation (`parse_file`), `build_quiz` (5–25 random questions, default 10; `random` mixes all themes) |
+| `quizbot/game.py` | Pure game logic: votes, scoring (500–1000 pts speed bonus × difficulty), streaks, leaderboard |
+| `quizbot/render.py` | Block Kit message builders |
+| `quizbot/runner.py` | Game flow: post question, timer updates, reveal, image upload (`files:write`) |
+| `quizbot/openquizzdb.py` | CLI importer from openquizzdb.org (CC BY-SA 4.0, French only, 4 questions per quiz): `list`, `import CATEGORY=theme[:Title]`; writes a marker-delimited generated block in `quizzes/fr/<theme>.yaml`, cache in `.cache/openquizzdb/` |
+| `quizbot/scheduler.py` | Scheduled games: `parse_when` (`18h30`, `25/12 18:30`, `2026-12-25 18:30` in `QUIZ_TZ`), `parse_days` (`lun,mer,ven`, `tous-les-jours`, `une-fois`…), `Scheduler` (JSON file `SCHEDULE_FILE`, one asyncio task per entry: `@here` reminder 5 min before, then start; recurring entries re-armed for their next weekday, in their stored `tz`) |
+| `quizbot/i18n.py` | `MESSAGES` catalog (`en`, `fr`), `t()`, `normalize_lang`, `resolve_lang` |
+| `quizzes/` | One YAML per (theme, lang), any folder layout (re-read on every command). **Only `quizzes/example/` is versioned** (theme `example`, en + fr, uses every field); the rest is local, gitignored, bind-mounted in Docker |
+| `manifest.json` | Slack app manifest (scopes: `chat:write`, `commands`, `channels:join`, `files:write`) |
+| `tests/` | pytest suite, one file per module + `test_app.py`; `tests/fixtures/quizzes/` = fixed quizzes for tests (never depend on local `quizzes/` content) |
+
+## Key behaviors
+
+- Game state is in memory only (running games, `channel_lang`): a restart drops it. Scheduled games are the
+  exception: persisted in `SCHEDULE_FILE` (default `data/schedules.json`, gitignored), reloaded at startup
+  (missed by more than 15 min → dropped, or moved to the next day if recurring). Theme/lang are validated when
+  scheduling, questions drawn at each start. A bare time (`16h`) recurs Monday–Friday by default; a date or
+  `une-fois`/`once` makes a one-off.
+- One quiz per channel. Bot auto-joins public channels; private ones need `/invite @QuizBot`.
+- `/quiz start <theme|random> [n] [lang]`: `n` clamped to 5–25 (10 by default), questions drawn at random.
+  A theme is found by id or by the slug of any of its titles (`jeux-vidéo` → `video-games`).
+- Game language = explicit arg > channel language (`/quiz lang` setting, else `fr` = `DEFAULT_CHANNEL_LANG`).
+  It sets both the bot messages and which questions are drawn (error if the theme has none in that language).
+  Command replies (list, help, errors) use the channel language. The Slack locale is not used (no `users:read` scope).
+  `DEFAULT_LANG` (`en`) is only the i18n catalog fallback.
+- Quiz YAML fields: `theme` (required id, `[a-z0-9-]`), `lang` (required, `en`/`fr`), `title` (optional, per lang),
+  `time_per_question` (>= 5, default 20 s), `difficulty` (file default), `questions[]` with `question`, `choices` (2–10), `answer` (index or list),
+  optional `time` (overrides `time_per_question`), `difficulty` (`easy`/`medium`/`hard` → speed points ×0.75/×1/×1.5,
+  unset = medium, badge shown only when set; `DIFFICULTY_MULTIPLIERS` in `quizzes.py`), `explanation`, `source` (http(s) URL, rendered as a
+  localized "Learn more" link at reveal), `image` (URL or path relative to the YAML file,
+  must stay inside `quizzes/`), `image_alt`. A second file for the same (theme, lang) is reported as invalid.
+- Quiz content outside `quizzes/example/` is local (not in the repo): don't assume which themes exist.
+  The local set is mostly French questions imported from OpenQuizzDB.
+
+- OpenQuizzDB files are not valid YAML (`mise à jour: -`, unquoted ` : `): the importer parses them line by line.
+  Their download page is `download.php?id=N` and links a tokenized `download.openquizzdb.org/.../openquizzdb_N.yaml`.
+  Never hand-edit inside `# >>> openquizzdb` blocks (overwritten on re-import); keep the attribution comments.
+
+## Commands
+
+```bash
+uv sync               # install
+uv run app.py         # run (needs SLACK_BOT_TOKEN, SLACK_APP_TOKEN in .env)
+uv run pytest         # tests (asyncio_mode=auto)
+uv run ruff check .   # lint
+```
+
+Docker: `docker build -t quizbot . && docker run -d --env-file .env -v ./quizzes:/app/quizzes -v ./data:/app/data quizbot`.
+
+## When changing things
+
+- Keep `README.md` and this file in sync with new commands/options.
+- If a `/quiz` subcommand changes, update `usage_hint` in `manifest.json` (the Slack app must be updated manually).
+- Run `uv run pytest` after changes.

@@ -1,0 +1,35 @@
+# Example quiz: copy this file to create your own (one file per theme and language, anywhere under quizzes/).
+# Only quizzes/example/ is versioned; every other file under quizzes/ is local (see .gitignore).
+theme: example               # theme id (lowercase, dashes): links the languages together
+lang: en                     # language of the questions in this file
+title: Example               # optional: theme name shown in this language
+time_per_question: 20        # optional, seconds (>= 5), 20 by default
+difficulty: easy             # optional default for the file: easy, medium or hard
+questions:
+  - question: What is the capital of Australia?
+    choices: [Sydney, Canberra, Melbourne, Perth]   # 2 to 10 choices
+    answer: 1                # index from 0
+    explanation: Canberra was built to settle the rivalry between Sydney and Melbourne.  # optional
+    source: https://en.wikipedia.org/wiki/Canberra   # optional "Learn more" link shown with the answer
+
+  - question: Which of these are prime numbers?
+    choices: ["2", "9", "13", "21"]
+    answer: [0, 2]           # several correct answers
+    time: 15                 # optional, overrides time_per_question
+
+  - question: Which country does this flag belong to?
+    image: images/flag.png   # local file relative to this YAML (inside quizzes/), or a public URL
+    image_alt: A vertical tricolour flag
+    choices: [Romania, Andorra, Chad, Moldova]
+    answer: 2
+    difficulty: hard         # optional, overrides the file's difficulty (speed points x1.5)
+    explanation: Chad! It's almost identical to Romania's, whose blue is just slightly lighter.
+
+  - question: How many sides does a hexagon have?
+    choices: ["5", "6", "7", "8"]
+    answer: 1
+    time: 10
+
+  - question: Which planet is known as the Red Planet?
+    choices: [Venus, Jupiter, Mars, Mercury]
+    answer: 2
