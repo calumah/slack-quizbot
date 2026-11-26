@@ -28,6 +28,7 @@ votes stay secret until the timer ends, then answers, winners and a speed-based 
 | `quizbot/scheduler.py` | Scheduled games: `parse_when` (`18h30`, `25/12 18:30`, `2026-12-25 18:30` in `QUIZ_TZ`), `parse_days` (`lun,mer,ven`, `tous-les-jours`, `une-fois`…), `Scheduler` (JSON file `SCHEDULE_FILE`, one asyncio task per entry: `@here` reminder 5 min before, then start; recurring entries re-armed for their next weekday, in their stored `tz`) |
 | `quizbot/i18n.py` | `MESSAGES` catalog (`en`, `fr`), `t()`, `normalize_lang`, `resolve_lang` |
 | `quizzes/` | One YAML per (theme, lang), any folder layout (re-read on every command). **Only `quizzes/example/` is versioned** (theme `example`, en + fr, uses every field); the rest is local, gitignored, bind-mounted in Docker |
+| `LICENSE` | GNU GPL v3 (official text); project is `GPL-3.0-or-later` (`pyproject.toml`). Imported OpenQuizzDB content stays CC BY-SA 4.0 |
 | `manifest.json` | Slack app manifest (scopes: `chat:write`, `commands`, `channels:join`, `files:write`) |
 | `tests/` | pytest suite, one file per module + `test_app.py`; `tests/fixtures/quizzes/` = fixed quizzes for tests (never depend on local `quizzes/` content) |
 

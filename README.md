@@ -169,3 +169,13 @@ uv run ruff check .
 - `app.py`: Bolt handlers (`/quiz`, button clicks)
 
 Game state is kept in memory: restarting the process interrupts running games.
+
+## License
+
+QuizBot is free software: you can redistribute it and/or modify it under the terms of the
+[GNU General Public License](LICENSE) as published by the Free Software Foundation, either version 3
+of the License, or (at your option) any later version. It is distributed WITHOUT ANY WARRANTY; see the
+[LICENSE](LICENSE) file for details.
+
+Questions imported from OpenQuizzDB are not part of the repository and remain under their own license,
+CC BY-SA 4.0 (see [Importing questions from OpenQuizzDB](#importing-questions-from-openquizzdb)).

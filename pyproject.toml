@@ -2,6 +2,8 @@
 name = "quizbot"
 version = "0.1.0"
 description = "Live Slack quizzes with secret button voting"
+license = "GPL-3.0-or-later"
+license-files = ["LICENSE"]
 requires-python = ">=3.11"
 dependencies = [
     "slack-bolt>=1.21",
