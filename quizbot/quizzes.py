@@ -1,9 +1,8 @@
 """Loading and validation of quizzes in YAML format.
 
 Quiz files can live anywhere under one or more quiz folders (any sub-folder layout). Each file
-declares the `theme` it belongs to and the `lang` its questions are written in. Within a folder
-there is one file per (theme, lang); several folders (e.g. your own questions and an imported set)
-add their questions to the same themes. A game draws 5 to 25 random questions from a theme in a language,
+declares the `theme` it belongs to and the `lang` its questions are written in; all the files of a
+(theme, lang), in any folder, add their questions to the same theme. A game draws 5 to 25 random questions from a theme in a language,
 or from every theme in that language for the random keyword.
 """
 
@@ -265,6 +264,13 @@ def _unsupported_lang(data: object) -> bool:
     return isinstance(lang, str) and bool(LANG_CODE_RE.match(lang.strip())) and normalize_lang(lang) is None
 
 
+def _root_labels(roots: list[Path]) -> dict[Path, str]:
+    """Each root's path relative to their common parent (`quizzes`, `quizbot-database/quizzes`)."""
+    resolved = {root: root.resolve() for root in roots}
+    common = Path(os.path.commonpath(list(resolved.values())))
+    return {root: (path.relative_to(common).as_posix() if path != common else path.name) for root, path in resolved.items()}
+
+
 def parse_dirs(value: str) -> list[Path]:
     """`QUIZ_DIR` value -> directories: several paths separated by `os.pathsep` (`:` on Linux/macOS)."""
     return [Path(part.strip()) for part in value.split(os.pathsep) if part.strip()]
@@ -273,17 +279,18 @@ def parse_dirs(value: str) -> list[Path]:
 def scan(directories: Path | Sequence[Path]) -> Catalog:
     """Load every quiz file under one or more root directories. Invalid files are collected in `errors`.
 
-    Within a root, a (theme, lang) pair may only be defined by one file. Across roots, the questions of
-    the same (theme, lang) are merged (e.g. your own questions + an imported set); the first root that
-    gives a title wins. Files in a language the bot doesn't support (e.g. `es`) are skipped. With several roots, paths are reported as `<root name>/<relative path>`."""
+    All the files of a (theme, lang) are merged, whatever their folder or root (e.g. many small files per
+    theme, your own questions + an imported set); the first file (roots in order, then path order) that
+    gives a title wins. Files in a language the bot doesn't support (e.g. `es`) are skipped. With several
+    roots, paths are prefixed with a short root label (`quizzes/…`, `quizbot-database/quizzes/…`)."""
     roots = [directories] if isinstance(directories, Path) else list(directories)
+    labels = _root_labels(roots) if len(roots) > 1 else {}
     catalog = Catalog()
     for root in roots:
-        defined: dict[tuple[str, str], str] = {}  # (theme, lang) -> file, within this root
         for path in _quiz_files(root):
             rel = path.relative_to(root).as_posix()
-            if len(roots) > 1:
-                rel = f"{root.name}/{rel}"
+            if labels:
+                rel = f"{labels[root]}/{rel}"
             try:
                 try:
                     data = yaml.safe_load(path.read_text(encoding="utf-8"))
@@ -295,13 +302,6 @@ def scan(directories: Path | Sequence[Path]) -> Catalog:
             except QuizError as e:
                 catalog.errors.append((rel, e))
                 continue
-            key = (qf.theme, qf.lang)
-            if key in defined:
-                catalog.errors.append(
-                    (rel, QuizError(f"{rel}: theme '{qf.theme}' in `{qf.lang}` is already defined by {defined[key]}"))
-                )
-                continue
-            defined[key] = rel
             theme = catalog.themes.setdefault(qf.theme, Theme(qf.theme))
             theme.questions.setdefault(qf.lang, []).extend(qf.questions)
             theme.sources.setdefault(qf.lang, []).append(rel)

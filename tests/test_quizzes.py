@@ -51,7 +51,7 @@ def test_test_fixtures_are_valid():
 
 def test_local_quizzes_are_all_valid():
     """Whatever is in the local, unversioned quiz folders (default `QUIZ_DIR`) must at least be valid."""
-    assert scan([ROOT / "quizzes", ROOT / "quizbot-database", ROOT / "quizzes-openquizzdb"]).errors == []
+    assert scan([ROOT / "quizzes", ROOT / "quizbot-database" / "quizzes", ROOT / "quizzes-openquizzdb"]).errors == []
 
 
 def test_scan_is_recursive_and_groups_by_theme_and_lang(tmp_path):
@@ -69,14 +69,15 @@ def test_scan_is_recursive_and_groups_by_theme_and_lang(tmp_path):
     assert catalog.themes["music"].title("fr") == "music"  # no title: falls back to the id
 
 
-def test_scan_rejects_second_file_for_same_theme_and_lang(tmp_path):
-    _write(tmp_path / "a.yaml", "movies", "fr", 5)
-    _write(tmp_path / "sub" / "b.yaml", "movies", "fr", 5)
+def test_scan_merges_every_file_of_a_theme_and_lang(tmp_path):
+    _write(tmp_path / "fr" / "movies" / "a1.yaml", "movies", "fr", 5, title="Cinéma")
+    _write(tmp_path / "fr" / "movies" / "b2.yaml", "movies", "fr", 7)
+    _write(tmp_path / "elsewhere.yaml", "movies", "fr", 2)
     catalog = scan(tmp_path)
-    assert catalog.themes["movies"].counts() == {"fr": 5}
-    [(path, err)] = catalog.errors
-    assert path == "sub/b.yaml"
-    assert "already defined by a.yaml" in str(err)
+    assert catalog.errors == []
+    assert catalog.themes["movies"].counts() == {"fr": 14}
+    assert catalog.themes["movies"].title("fr") == "Cinéma"
+    assert catalog.themes["movies"].sources["fr"] == ["elsewhere.yaml", "fr/movies/a1.yaml", "fr/movies/b2.yaml"]
 
 
 def test_scan_merges_same_theme_across_roots(tmp_path):
@@ -94,16 +95,23 @@ def test_scan_merges_same_theme_across_roots(tmp_path):
     assert catalog.themes["arts"].counts() == {"fr": 7}
 
 
-def test_scan_still_rejects_duplicates_within_one_root_of_several(tmp_path):
-    a, b = tmp_path / "a", tmp_path / "b"
-    _write(a / "x.yaml", "movies", "fr", 5)
-    _write(b / "x.yaml", "movies", "fr", 5)
-    _write(b / "y.yaml", "movies", "fr", 6)
-    catalog = scan([a, b])
-    assert catalog.themes["movies"].counts() == {"fr": 10}
-    [(path, err)] = catalog.errors
-    assert path == "b/y.yaml"
-    assert "already defined by b/x.yaml" in str(err)
+def test_scan_accepts_the_same_file_name_in_several_folders(tmp_path):
+    _write(tmp_path / "fr" / "movies" / "questions.yaml", "movies", "fr", 5)
+    _write(tmp_path / "fr" / "movies" / "classics" / "questions.yaml", "movies", "fr", 3)
+    _write(tmp_path / "en" / "movies" / "questions.yaml", "movies", "en", 4)
+    catalog = scan(tmp_path)
+    assert catalog.errors == []
+    assert catalog.themes["movies"].counts() == {"en": 4, "fr": 8}
+
+
+def test_scan_labels_roots_with_the_same_name(tmp_path):
+    local, db = tmp_path / "quizzes", tmp_path / "quizbot-database" / "quizzes"
+    _write(local / "x.yaml", "movies", "fr", 5)
+    (db / "fr").mkdir(parents=True)
+    (db / "fr" / "bad.yaml").write_text("questions: [\n")
+    catalog = scan([local, db])
+    assert catalog.themes["movies"].sources["fr"] == ["quizzes/x.yaml"]
+    assert [p for p, _ in catalog.errors] == ["quizbot-database/quizzes/fr/bad.yaml"]
 
 
 def test_scan_skips_languages_the_bot_does_not_support(tmp_path):

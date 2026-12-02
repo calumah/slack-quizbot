@@ -25,7 +25,7 @@ Socket Mode: no public URL needed, the process just has to run during quizzes.
 With Docker:
 ```bash
 docker build -t quizbot .
-docker run -d --env-file .env -v ./quizzes:/app/quizzes -v ./quizbot-database:/app/quizbot-database \
+docker run -d --env-file .env -v ./quizzes:/app/quizzes -v ./quizbot-database/quizzes:/app/quizbot-database/quizzes \
   -v ./quizzes-openquizzdb:/app/quizzes-openquizzdb -v ./data:/app/data --name quizbot quizbot
 ```
 
@@ -67,14 +67,16 @@ a `git pull` in `quizbot-database/` is picked up without restarting (files are r
 ### Several quiz folders
 
 `QUIZ_DIR` lists one or more folders separated by `:` (`;` on Windows). The default is
-`quizzes:quizbot-database:quizzes-openquizzdb`: the example and your local files, the open question database,
-and the OpenQuizzDB import kept in its own folder. A clone elsewhere works too: `QUIZ_DIR=quizzes:../quizbot-database`.
+`quizzes:quizbot-database/quizzes:quizzes-openquizzdb`: the example and your local files, the open question
+database, and the OpenQuizzDB import kept in its own folder. A clone elsewhere works too:
+`QUIZ_DIR=quizzes:../quizbot-database/quizzes`.
 
-- Inside **one** folder, each (theme, language) is defined by a single file; a second one is reported as invalid.
-- **Across** folders, files with the same theme and language add up: `quizzes/fr/history.yaml` and
-  `quizzes-openquizzdb/fr/history.yaml` form one `history` theme. The first folder giving a `title` wins.
+- **Only the content of a file matters.** Every YAML file, in any folder, sub-folder or root, is merged by its
+  `theme` and `lang` fields: `quizbot-database/quizzes/fr/history/a1.yaml`, `…/history/b2.yaml` and
+  `quizzes-openquizzdb/fr/history.yaml` form one `history` theme. Folders and file names are just conventions.
+- The first file giving a `title` (folders in `QUIZ_DIR` order, then path order) wins.
 - Files in a language the bot can't play yet (e.g. `lang: es`) are skipped, not reported as errors.
-- Missing folders are skipped. With several folders, errors in `/quiz list` show paths as `<folder name>/<path>`.
+- Missing folders are skipped. With several folders, errors in `/quiz list` show paths relative to their common parent.
 
 ### Scheduled games
 
@@ -108,8 +110,8 @@ The bot joins public channels on its own. In a private channel, invite it first 
 To share questions, add them to [quizbot-database](https://github.com/calumah/quizbot-database): its README has
 writing guidelines and `uv run scripts/validate.py` checks your files (stricter than the bot). The format:
 
-One YAML file per theme and language, **anywhere** under a quiz folder (any folder layout; hidden files and folders
-are ignored), for example `quizzes/en/<theme>.yaml` and `quizzes/fr/<theme>.yaml`. Start from
+YAML files **anywhere** under a quiz folder (any layout, any number of files per theme and language; hidden files
+and folders are ignored), for example `quizzes/fr/<theme>/<name>.yaml`. Start from
 `quizzes/example/en.yaml`, which uses every field (multiple answers, image, difficulty, source…).
 
 ```yaml
@@ -133,7 +135,7 @@ questions:
 bonus is not multiplied) and shows a badge under the question: 🟢 / 🟡 / 🔴, or ⚪ "Undetermined difficulty" when it is not set. Set it on
 every question (or as the file default).
 
-A second file with the same `theme` and `lang` is rejected. Files are re-read on every command, so no restart is
+Files with the same `theme` and `lang` are merged. Files are re-read on every command, so no restart is
 needed. `/quiz list` reports invalid files.
 
 ### Images
