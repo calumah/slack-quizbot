@@ -25,8 +25,8 @@ Socket Mode: no public URL needed, the process just has to run during quizzes.
 With Docker:
 ```bash
 docker build -t quizbot .
-docker run -d --env-file .env -v ./quizzes:/app/quizzes -v ./quizzes-openquizzdb:/app/quizzes-openquizzdb \
-  -v ./data:/app/data --name quizbot quizbot
+docker run -d --env-file .env -v ./quizzes:/app/quizzes -v ./quizbot-database:/app/quizbot-database \
+  -v ./quizzes-openquizzdb:/app/quizzes-openquizzdb -v ./data:/app/data --name quizbot quizbot
 ```
 
 ## Usage
@@ -52,19 +52,28 @@ follow the channel language too, French by default.
 English and French questions are written independently: a theme doesn't need the same questions, or the same
 number of questions, in each language.
 
-Quiz content is **local**: only the `example` theme (`quizzes/example/`, in English and French) is versioned,
-everything else under `quizzes/` is ignored by git. Write your own files, or import French questions from
-OpenQuizzDB (see below). With Docker, the quiz folders are bind-mounted, so the content lives on the host.
+Questions don't live in this repository (only the `example` theme in `quizzes/example/`, in English and French).
+The open question set is a separate repository, [quizbot-database](https://github.com/calumah/quizbot-database)
+(CC BY 4.0, any language, with its own validation script). Clone it inside the bot folder:
+
+```bash
+git clone https://github.com/calumah/quizbot-database.git   # gitignored here, part of the default QUIZ_DIR
+```
+
+You can also add local files under `quizzes/` (gitignored, except `example/`), or import French questions from
+OpenQuizzDB (see below). With Docker, the quiz folders are bind-mounted, so the content lives on the host and
+a `git pull` in `quizbot-database/` is picked up without restarting (files are re-read on every command).
 
 ### Several quiz folders
 
 `QUIZ_DIR` lists one or more folders separated by `:` (`;` on Windows). The default is
-`quizzes:quizzes-openquizzdb`: your own questions, plus the OpenQuizzDB import kept in its own folder.
-Point it at a clone of a separate question repository, for instance `QUIZ_DIR=quizzes:../my-questions:quizzes-openquizzdb`.
+`quizzes:quizbot-database:quizzes-openquizzdb`: the example and your local files, the open question database,
+and the OpenQuizzDB import kept in its own folder. A clone elsewhere works too: `QUIZ_DIR=quizzes:../quizbot-database`.
 
 - Inside **one** folder, each (theme, language) is defined by a single file; a second one is reported as invalid.
 - **Across** folders, files with the same theme and language add up: `quizzes/fr/history.yaml` and
   `quizzes-openquizzdb/fr/history.yaml` form one `history` theme. The first folder giving a `title` wins.
+- Files in a language the bot can't play yet (e.g. `lang: es`) are skipped, not reported as errors.
 - Missing folders are skipped. With several folders, errors in `/quiz list` show paths as `<folder name>/<path>`.
 
 ### Scheduled games
@@ -95,6 +104,9 @@ the local time is kept across DST changes) and shown to each user in their own t
 The bot joins public channels on its own. In a private channel, invite it first with `/invite @QuizBot`.
 
 ## Writing questions
+
+To share questions, add them to [quizbot-database](https://github.com/calumah/quizbot-database): its README has
+writing guidelines and `uv run scripts/validate.py` checks your files (stricter than the bot). The format:
 
 One YAML file per theme and language, **anywhere** under a quiz folder (any folder layout; hidden files and folders
 are ignored), for example `quizzes/en/<theme>.yaml` and `quizzes/fr/<theme>.yaml`. Start from

@@ -51,7 +51,7 @@ def test_test_fixtures_are_valid():
 
 def test_local_quizzes_are_all_valid():
     """Whatever is in the local, unversioned quiz folders (default `QUIZ_DIR`) must at least be valid."""
-    assert scan([ROOT / "quizzes", ROOT / "quizzes-openquizzdb"]).errors == []
+    assert scan([ROOT / "quizzes", ROOT / "quizbot-database", ROOT / "quizzes-openquizzdb"]).errors == []
 
 
 def test_scan_is_recursive_and_groups_by_theme_and_lang(tmp_path):
@@ -104,6 +104,16 @@ def test_scan_still_rejects_duplicates_within_one_root_of_several(tmp_path):
     [(path, err)] = catalog.errors
     assert path == "b/y.yaml"
     assert "already defined by b/x.yaml" in str(err)
+
+
+def test_scan_skips_languages_the_bot_does_not_support(tmp_path):
+    _write(tmp_path / "es" / "movies.yaml", "movies", "es", 5)
+    _write(tmp_path / "pt" / "movies.yaml", "movies", "pt-BR", 5)
+    _write(tmp_path / "fr" / "movies.yaml", "movies", "fr", 6)
+    (tmp_path / "bad.yaml").write_text("theme: movies\nlang: 42\nquestions: []\n")
+    catalog = scan(tmp_path)
+    assert catalog.themes["movies"].counts() == {"fr": 6}
+    assert [p for p, _ in catalog.errors] == ["bad.yaml"]  # a malformed lang is still an error
 
 
 def test_parse_dirs():

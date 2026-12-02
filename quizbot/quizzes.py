@@ -39,6 +39,8 @@ DIFFICULTY_MULTIPLIERS = {"easy": 0.75, "medium": 1.0, "hard": 1.5}
 RANDOM_KEYWORDS = frozenset({"random", "aleatoire", "aléatoire", "alea"})
 
 THEME_ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
+# A well-formed language code (`es`, `pt-BR`): files in a language the bot can't play yet are skipped, not errors.
+LANG_CODE_RE = re.compile(r"^[a-z]{2,3}([-_][A-Za-z0-9]+)?$")
 
 
 def _check_difficulty(value: object, loc: str) -> str | None:
@@ -257,6 +259,12 @@ def _quiz_files(directory: Path) -> list[Path]:
     )
 
 
+def _unsupported_lang(data: object) -> bool:
+    """Whether the file is written in a valid language code that the bot doesn't support (yet)."""
+    lang = data.get("lang") if isinstance(data, dict) else None
+    return isinstance(lang, str) and bool(LANG_CODE_RE.match(lang.strip())) and normalize_lang(lang) is None
+
+
 def parse_dirs(value: str) -> list[Path]:
     """`QUIZ_DIR` value -> directories: several paths separated by `os.pathsep` (`:` on Linux/macOS)."""
     return [Path(part.strip()) for part in value.split(os.pathsep) if part.strip()]
@@ -267,7 +275,7 @@ def scan(directories: Path | Sequence[Path]) -> Catalog:
 
     Within a root, a (theme, lang) pair may only be defined by one file. Across roots, the questions of
     the same (theme, lang) are merged (e.g. your own questions + an imported set); the first root that
-    gives a title wins. With several roots, paths are reported as `<root name>/<relative path>`."""
+    gives a title wins. Files in a language the bot doesn't support (e.g. `es`) are skipped. With several roots, paths are reported as `<root name>/<relative path>`."""
     roots = [directories] if isinstance(directories, Path) else list(directories)
     catalog = Catalog()
     for root in roots:
@@ -281,6 +289,8 @@ def scan(directories: Path | Sequence[Path]) -> Catalog:
                     data = yaml.safe_load(path.read_text(encoding="utf-8"))
                 except yaml.YAMLError as e:
                     raise QuizError(f"{rel}: invalid YAML ({e})") from e
+                if _unsupported_lang(data):
+                    continue
                 qf = parse_file(data, rel)
             except QuizError as e:
                 catalog.errors.append((rel, e))
