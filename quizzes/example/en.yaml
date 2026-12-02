@@ -13,9 +13,11 @@ questions:
     source: https://en.wikipedia.org/wiki/Canberra   # optional "Learn more" link shown with the answer
 
   - question: Which of these are prime numbers?
-    choices: ["2", "9", "13", "21"]
-    answer: [0, 2]           # several correct answers
-    time: 15                 # optional, overrides time_per_question
+    choices: ["9", "2", "13", "21", "1", "17", "25", "31"]   # up to 10 choices (buttons A to J)
+    answer: [1, 2, 5, 7]     # several correct answers: players must select all of them, and only them
+    time: 30                 # optional, overrides time_per_question
+    difficulty: medium
+    explanation: 2, 13, 17 and 31. 1 is not prime, since a prime has exactly two divisors; 2 is the only even prime.
 
   - question: Which country does this flag belong to?
     image: https://upload.wikimedia.org/wikipedia/commons/thumb/4/4b/Flag_of_Chad.svg/330px-Flag_of_Chad.svg.png   # public http(s) URL (png, jpg or gif)
