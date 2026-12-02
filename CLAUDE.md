@@ -49,7 +49,7 @@ votes stay secret until the timer ends, then answers, winners and a speed-based 
   Command replies (list, help, errors) use the channel language. The Slack locale is not used (no `users:read` scope).
   `DEFAULT_LANG` (`en`) is only the i18n catalog fallback.
 - Quiz YAML fields: `theme` (required id, `[a-z0-9-]`), `lang` (required, `en`/`fr`), `title` (optional, per lang),
-  `time_per_question` (>= 5, default 20 s), `difficulty` (file default), `questions[]` with `question`, `choices` (2–10), `answer` (index or list),
+  `time_per_question` (>= 5, default 20 s), `difficulty` (file default), `questions[]` with `question`, `choices` (2–10), `answer` (index, or list = multiple choice: buttons toggle a per-player selection, only the exact set scores; `Question.multiple`, `Game.selection`),
   optional `time` (overrides `time_per_question`), `difficulty` (`easy`/`medium`/`hard` → speed points ×0.75/×1/×1.5,
   unset = scored as medium, badge always shown, ⚪ "undetermined" when unset; `DIFFICULTY_MULTIPLIERS` in `quizzes.py`), `explanation`, `source` (http(s) URL, rendered as a
   localized "Learn more" link at reveal), `image` (public http(s) URL only, no local files;

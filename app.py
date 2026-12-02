@@ -348,7 +348,7 @@ async def vote_action(ack, body, action, client):
         game = runner.game
         res = game.vote(user, q_index, choice, runner.clock())
         if res is VoteResult.OK:
-            text = render.vote_ack(game.question, choice, game.lang)
+            text = render.vote_ack(game.question, game.selection(user), game.lang)
         elif res is VoteResult.INVALID:
             return
         else:

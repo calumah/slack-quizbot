@@ -66,6 +66,11 @@ class Question:
     image_url: str | None = None  # public http(s) image URL (e.g. a Wikimedia Commons PNG thumbnail)
     image_alt: str | None = None
 
+    @property
+    def multiple(self) -> bool:
+        """Several right answers: players must select all of them (and only them)."""
+        return len(self.answers) > 1
+
 
 @dataclass(frozen=True)
 class Quiz:

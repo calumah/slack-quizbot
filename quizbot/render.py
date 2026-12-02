@@ -102,7 +102,7 @@ def question(
     blocks = [
         _header(_title(lang, q_index, n_questions)),
         *_image(image, q),
-        _section(f"*{_esc(q.text)}*\n\n{choices}"),
+        _section(f"*{_esc(q.text)}*\n\n{choices}" + (f"\n\n_{t(lang, 'question.multiple')}_" if q.multiple else "")),
         {
             "type": "actions",
             "block_id": f"vote:{game_id}:{q_index}",
@@ -197,5 +197,12 @@ def leaderboard(
     return text, blocks
 
 
-def vote_ack(q: Question, choice: int, lang: str = DEFAULT_LANG) -> str:
-    return t(lang, "vote.ack", letter=LETTERS[choice], choice=_esc(q.choices[choice]))
+def vote_ack(q: Question, selection: frozenset[int], lang: str = DEFAULT_LANG) -> str:
+    """Private confirmation of a player's current vote (their whole selection on a multiple-answer question)."""
+    if not q.multiple:
+        (choice,) = selection
+        return t(lang, "vote.ack", letter=LETTERS[choice], choice=_esc(q.choices[choice]))
+    if not selection:
+        return t(lang, "vote.cleared")
+    picked = "\n".join(f"• *{LETTERS[i]}* — {_esc(q.choices[i])}" for i in sorted(selection))
+    return t(lang, "vote.ack_multiple", picked=picked)

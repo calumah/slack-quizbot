@@ -40,7 +40,7 @@ class PlayerScore:
 class QuestionResult:
     index: int
     question: Question
-    counts: tuple[int, ...]  # number of votes per choice
+    counts: tuple[int, ...]  # number of players who selected each choice
     winners: tuple[tuple[str, int, int], ...]  # (user, points earned, streak), fastest to slowest
     n_voters: int
 
@@ -63,7 +63,9 @@ class Game:
     opened_at: float = 0.0
     closes_at: float = 0.0
     is_open: bool = False
-    votes: dict[str, tuple[int, float]] = field(default_factory=dict)
+    # user -> (selected choices, time of their last change). One choice for a single-answer question;
+    # a multiple-answer question toggles each clicked choice in or out of the selection.
+    votes: dict[str, tuple[frozenset[int], float]] = field(default_factory=dict)
     scores: dict[str, PlayerScore] = field(default_factory=dict)
 
     @property
@@ -94,9 +96,20 @@ class Game:
             return VoteResult.CLOSED
         if not 0 <= choice < len(self.question.choices):
             return VoteResult.INVALID
-        # The latest vote replaces the previous one, and its timestamp is what counts.
-        self.votes[user] = (choice, now)
+        # The latest change is what counts, including its timestamp (speed points).
+        if self.question.multiple:
+            selection = self.selection(user) ^ {choice}
+        else:
+            selection = frozenset({choice})
+        if selection:
+            self.votes[user] = (selection, now)
+        else:
+            self.votes.pop(user, None)  # everything unticked: no vote
         return VoteResult.OK
+
+    def selection(self, user: str) -> frozenset[int]:
+        """The choices `user` currently selects for the open question (empty if none)."""
+        return self.votes.get(user, (frozenset(), 0.0))[0]
 
     @property
     def n_voters(self) -> int:
@@ -108,10 +121,11 @@ class Game:
         counts = [0] * len(q.choices)
         total = q.time
         correct_users: set[str] = set()
-        for user, (choice, _t) in self.votes.items():
-            counts[choice] += 1
+        for user, (selection, _t) in self.votes.items():
+            for choice in selection:
+                counts[choice] += 1
             self.scores.setdefault(user, PlayerScore())
-            if choice in q.answers:
+            if selection == q.answers:  # all the right answers, and only them
                 correct_users.add(user)
 
         # Streaks are updated before points are awarded, so the bonus accounts for the
@@ -125,8 +139,8 @@ class Game:
                 s.streak = 0
 
         winners: list[tuple[str, int, float, int]] = []
-        for user, (choice, t) in self.votes.items():
-            if choice in q.answers:
+        for user, (_selection, t) in self.votes.items():
+            if user in correct_users:
                 s = self.scores[user]
                 awarded = points_for(self.closes_at - t, total, q.difficulty) + streak_bonus(s.streak)
                 s.points += awarded

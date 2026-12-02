@@ -61,11 +61,14 @@ def test_wrong_answer_registers_player_with_zero(game):
 def test_winners_sorted_by_speed_and_multi_answers(game):
     game.close_question()
     game.open_question(1, now=200)
-    game.vote("slow", 1, 0, 208)
-    game.vote("fast", 1, 1, 201)
+    game.vote("slow", 1, 0, 202)
+    game.vote("slow", 1, 1, 208)  # both right answers, the second one late
+    game.vote("fast", 1, 1, 200.5)
+    game.vote("fast", 1, 0, 201)
+    game.vote("half", 1, 0, 200.1)  # only one of the two right answers: wrong
     res = game.close_question()
     assert [u for u, _p, _s in res.winners] == ["fast", "slow"]
-    assert res.counts == (1, 1)
+    assert res.counts == (3, 2)
 
 
 def test_leaderboard_and_ties(game):
@@ -167,3 +170,36 @@ def test_hard_question_awards_more_points():
     game.vote("U1", 0, 0, 0.0)  # instant answer
     result = game.close_question()
     assert result.winners[0][1] == 1500
+
+
+def test_multiple_answers_toggle_and_need_the_exact_set():
+    g = Game(quiz=parse_quiz({"questions": [
+        {"question": "Even?", "choices": ["3", "4", "7", "10"], "answer": [1, 3], "time": 10},
+    ]}, "t"), channel="C1")
+    g.open_question(0, now=0.0)
+    g.vote("exact", 0, 1, 1.0)
+    g.vote("exact", 0, 3, 2.0)  # 4 and 10
+    g.vote("partial", 0, 1, 1.0)  # only 4
+    g.vote("extra", 0, 1, 1.0)
+    g.vote("extra", 0, 3, 1.0)
+    g.vote("extra", 0, 0, 1.0)  # 4, 10 and 3
+    g.vote("changed", 0, 0, 1.0)
+    g.vote("changed", 0, 1, 1.0)
+    g.vote("changed", 0, 3, 1.0)
+    g.vote("changed", 0, 0, 3.0)  # untick 3 -> 4 and 10, last change at t=3
+    g.vote("gone", 0, 2, 1.0)
+    g.vote("gone", 0, 2, 2.0)  # untick everything: no vote
+    assert g.selection("changed") == {1, 3}
+    assert g.selection("gone") == frozenset()
+    assert g.n_voters == 4
+    result = g.close_question()
+    assert result.counts == (1, 4, 0, 3)
+    assert [w[0] for w in result.winners] == ["exact", "changed"]  # sorted by time of the last change
+    assert g.scores["partial"].points == 0 and g.scores["extra"].points == 0
+    assert g.scores["exact"].points == points_for(8.0, 10) and g.scores["changed"].points == points_for(7.0, 10)
+
+
+def test_single_answer_click_replaces_the_vote(game):
+    game.vote("U1", 0, 0, 101)
+    game.vote("U1", 0, 1, 102)
+    assert game.selection("U1") == {1}

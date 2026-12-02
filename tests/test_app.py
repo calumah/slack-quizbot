@@ -75,7 +75,7 @@ async def test_vote_is_private_and_late_vote_refused():
         await app.vote_action(Ack(), _body(), {"value": f"{game.id}:0:1"}, client)
         assert client.eph[-1]["user"] == "U1"
         assert "B — Canberra" in client.eph[-1]["text"]
-        assert game.votes["U1"][0] == 1
+        assert game.selection("U1") == {1}
 
         now["t"] = 999
         await app.vote_action(Ack(), _body("U2"), {"value": f"{game.id}:0:1"}, client)

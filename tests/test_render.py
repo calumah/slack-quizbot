@@ -38,3 +38,14 @@ def test_question_always_shows_a_difficulty_badge():
     assert "🟢 Facile ×0,75" in _question_blocks(lang="fr", difficulty="easy")
     assert "⚪ Undetermined difficulty" in _question_blocks()
     assert "⚪ Difficulté indéterminée" in _question_blocks(lang="fr")
+
+
+def test_multiple_answer_question_and_vote_ack():
+    q = parse_quiz({"questions": [{"question": "Even?", "choices": ["3", "4", "7", "10"], "answer": [1, 3]}]}, "t").questions[0]
+    _, blocks = render.question(q, 0, 1, "g", 10, 0, lang="fr")
+    assert "Plusieurs bonnes réponses" in json.dumps(blocks, ensure_ascii=False)
+    assert "B* — 4" in render.vote_ack(q, frozenset({1, 3}), "en") and "D* — 10" in render.vote_ack(q, frozenset({1, 3}), "en")
+    assert "empty" in render.vote_ack(q, frozenset(), "en")
+    single = parse_quiz({"questions": [{"question": "Q?", "choices": ["a", "b"], "answer": 0}]}, "t").questions[0]
+    assert "Several" not in json.dumps(render.question(single, 0, 1, "g", 10, 0)[1])
+    assert "A — a" in render.vote_ack(single, frozenset({0}), "en")
