@@ -302,12 +302,14 @@ def _sched_entry(channel, theme="movies"):
                      theme=theme, count=5, lang="fr")
 
 
-async def test_reminder_pings_channel():
+async def test_reminders_ping_channel():
     client = FullClient()
-    await app._remind_scheduled(_sched_entry("Crem"), client)
-    (msg,) = client.posted
-    assert msg["channel"] == "Crem"
-    assert "<!here>" in msg["text"] and "Cinéma" in msg["text"] and "5 minutes" in msg["text"]
+    await app._remind_scheduled(_sched_entry("Crem"), timedelta(minutes=10), client)
+    await app._remind_scheduled(_sched_entry("Crem"), timedelta(minutes=1), client)
+    first, last = client.posted
+    assert first["channel"] == "Crem"
+    assert "<!here>" in first["text"] and "Cinéma" in first["text"] and "10 minutes" in first["text"]
+    assert "<!here>" in last["text"] and "1 minute," in last["text"]
 
 
 async def test_fire_scheduled_starts_game_or_reports():

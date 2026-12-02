@@ -31,7 +31,6 @@ from quizbot.runner import Runner
 from quizbot.scheduler import (
     EVERY_DAY,
     MAX_PER_CHANNEL,
-    REMINDER_LEAD,
     WEEKDAYS,
     Scheduled,
     Scheduler,
@@ -132,14 +131,15 @@ async def _tell(client, entry: Scheduled, text: str) -> None:
         log.warning("Could not notify %s about scheduled game %s: %s", entry.user, entry.id, text)
 
 
-async def _remind_scheduled(entry: Scheduled, client=None) -> None:
+async def _remind_scheduled(entry: Scheduled, lead: timedelta, client=None) -> None:
     client = client or app.client
     try:
         title = _build(entry.theme, entry.lang, entry.count).title
     except QuizError:
         title = entry.theme  # the error itself is reported at start time
-    minutes = int(REMINDER_LEAD.total_seconds() // 60)
-    text = i18n.t(entry.lang, "schedule.reminder", title=title, minutes=minutes, user=entry.user)
+    minutes = round(lead.total_seconds() / 60)
+    key = "schedule.reminder_one" if minutes <= 1 else "schedule.reminder"
+    text = i18n.t(entry.lang, key, title=title, minutes=minutes, user=entry.user)
     try:
         await client.conversations_join(channel=entry.channel)
     except Exception:  # noqa: BLE001 — private channels can't be joined, the bot must be invited
@@ -293,7 +293,7 @@ async def quiz_command(ack, command, client):
         await ack(
             i18n.t(
                 lang, "cmd.schedule_done", id=entry.id, when=_slack_date(when), title=quiz.title,
-                n=clamp_count(count), code=game_lang, minutes=int(REMINDER_LEAD.total_seconds() // 60),
+                n=clamp_count(count), code=game_lang,
                 recurrence=_recurrence(lang, entry.days),
             )
         )

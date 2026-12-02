@@ -36,7 +36,7 @@ docker run -d --env-file .env -v ./quizzes:/app/quizzes -v ./quizbot-database/qu
 | `/quiz list` | Lists the themes, their number of questions per language and the totals per language |
 | `/quiz start <theme> [n] [lang]` | Starts a game of `n` random questions from the theme (5 to 25, 10 by default), one game per channel |
 | `/quiz start random [n] [lang]` | Same, drawing from **every** theme |
-| `/quiz schedule <when> <theme> [n] [lang] [days]` | Schedules a game in the channel (Monday to Friday by default), with a reminder 5 minutes before |
+| `/quiz schedule <when> <theme> [n] [lang] [days]` | Schedules a game in the channel (Monday to Friday by default), with reminders 10 minutes and 1 minute before |
 | `/quiz schedule` | Lists the games scheduled in the channel |
 | `/quiz unschedule <id>` | Cancels a scheduled game (the whole series if recurring) |
 | `/quiz stop` | Stops the game and shows the partial leaderboard |
@@ -96,7 +96,9 @@ the local time is kept across DST changes) and shown to each user in their own t
 
 - The theme and language are checked right away; the questions are drawn anew at each start.
 - A recurring game is re-armed for its next day right after each start; `/quiz unschedule <id>` cancels the series.
-- Five minutes before, the bot posts an `@here` reminder in the channel (skipped if the game is less than a minute away).
+- The bot posts an `@here` reminder in the channel 10 minutes before, then another one 1 minute before. A reminder
+  whose time has already passed is skipped (a game scheduled 5 minutes ahead only gets the 1-minute one), and a
+  restart never sends the same reminder twice.
 - If a game is already running at that time, the scheduled one is skipped and its author is told (ephemeral message).
 - Scheduled games are saved to `SCHEDULE_FILE` (`data/schedules.json` by default) and survive a restart; a game missed
   while the bot was down still starts if it is at most 15 minutes late, otherwise it is dropped (a recurring one

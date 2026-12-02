@@ -1,7 +1,7 @@
 """Scheduled games: `/quiz schedule <when> <theme> [n] [lang]`.
 
 Entries are persisted to a JSON file so they survive a restart, and each one is fired by its own
-asyncio task, which first posts a reminder `REMINDER_LEAD` before the start. The game configuration
+asyncio task, which first posts reminders (`REMINDER_LEADS`: 10 minutes, then 1 minute before the start). The game configuration
 is validated when scheduling, but the questions are only drawn when the game starts (quiz files may
 change in between). A recurring entry (set of weekdays) is re-armed for its next day after each start.
 """
@@ -26,9 +26,11 @@ MAX_PER_CHANNEL = 20
 MISSED_GRACE = timedelta(minutes=15)
 # Wake up at least this often while waiting, so wall-clock jumps (suspend, NTP) are caught up.
 MAX_SLEEP = 60.0
-# The channel is pinged this long before a scheduled game, unless it starts sooner than REMINDER_MIN.
-REMINDER_LEAD = timedelta(minutes=5)
-REMINDER_MIN = timedelta(minutes=1)
+# The channel is pinged this long before a scheduled game, longest first. A reminder whose time has
+# already passed (game scheduled less than 10 minutes ahead, bot restarted) is skipped, unless it is
+# at most REMINDER_GRACE late.
+REMINDER_LEADS = (timedelta(minutes=10), timedelta(minutes=1))
+REMINDER_GRACE = timedelta(seconds=30)
 
 _TIME = re.compile(r"^(\d{1,2})(?:[:h](\d{2})?)?$", re.IGNORECASE)  # 18:30, 18h30, 18h
 _ISO_DATE = re.compile(r"^(\d{4})-(\d{2})-(\d{2})$")  # 2026-12-25
@@ -142,7 +144,7 @@ class Scheduled:
     theme: str  # theme id/title or the random keyword, as typed
     count: int | None
     lang: str  # game language, resolved when scheduling
-    reminded: bool = False  # reminder already posted (persisted so a restart doesn't ping twice)
+    reminded: int = 0  # reminders of REMINDER_LEADS already handled (persisted so a restart doesn't ping twice)
     days: tuple[int, ...] | None = None  # recurring on these weekdays (0 = Monday); None = one-off
     tz: str = "UTC"  # time zone of the recurrence: the local start time is kept across DST changes
 
@@ -152,7 +154,12 @@ class Scheduled:
     @classmethod
     def from_json(cls, data: dict) -> Scheduled:
         days = data.get("days")
-        return cls(**{**data, "at": datetime.fromisoformat(data["at"]), "days": tuple(days) if days else None})
+        return cls(**{
+            **data,
+            "at": datetime.fromisoformat(data["at"]),
+            "days": tuple(days) if days else None,
+            "reminded": int(data.get("reminded", 0)),  # older files stored a bool: True = first reminder done
+        })
 
     def next(self, after: datetime) -> Scheduled | None:
         """The following occurrence of a recurring entry (strictly after `after`), or None."""
@@ -160,7 +167,7 @@ class Scheduled:
             return None
         tz = ZoneInfo(self.tz)
         local = self.at.astimezone(tz).time()
-        return replace(self, at=next_occurrence(self.days, local, tz, after), reminded=False)
+        return replace(self, at=next_occurrence(self.days, local, tz, after), reminded=0)
 
 
 class Scheduler:
@@ -168,7 +175,7 @@ class Scheduler:
         self,
         path: Path | None,
         launch: Callable[[Scheduled], Awaitable[None]],
-        remind: Callable[[Scheduled], Awaitable[None]],
+        remind: Callable[[Scheduled, timedelta], Awaitable[None]],  # entry, time left before the start
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
         self.path = path
@@ -249,17 +256,21 @@ class Scheduler:
             await asyncio.sleep(min(delay, MAX_SLEEP))
 
     async def _wait_and_fire(self, entry: Scheduled) -> None:
-        if not entry.reminded and entry.at - self.now() >= REMINDER_MIN:
-            await self._sleep_until(entry.at - REMINDER_LEAD)
+        for i in range(entry.reminded, len(REMINDER_LEADS)):
+            lead = REMINDER_LEADS[i]
+            send = entry.at - self.now() >= lead - REMINDER_GRACE
+            if send:
+                await self._sleep_until(entry.at - lead)
             if entry.id not in self.entries:
                 return  # cancelled meanwhile
-            entry = replace(entry, reminded=True)
+            entry = replace(entry, reminded=i + 1)
             self.entries[entry.id] = entry
             self._save()
-            try:
-                await self.remind(entry)
-            except Exception:
-                log.exception("Reminder for scheduled game %s failed", entry.id)
+            if send:
+                try:
+                    await self.remind(entry, lead)
+                except Exception:
+                    log.exception("Reminder for scheduled game %s failed", entry.id)
         await self._sleep_until(entry.at)
         self._tasks.pop(entry.id, None)
         if self.entries.pop(entry.id, None) is None:

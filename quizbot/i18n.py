@@ -95,7 +95,7 @@ MESSAGES: dict[str, dict[str, str]] = {
         "cmd.schedule_too_many": "Trop de quiz programmés dans ce channel (max {max}). Annule-en un avec `/quiz unschedule <id>`.",
         "cmd.schedule_done": (
             "📅 Quiz *{title}* ({n} questions, `{code}`) programmé pour le {when}{recurrence} (id `{id}`).\n"
-            "Le channel sera prévenu {minutes} minutes avant. Annule avec `/quiz unschedule {id}`."
+            "Le channel sera prévenu 10 minutes puis 1 minute avant. Annule avec `/quiz unschedule {id}`."
         ),
         "cmd.schedule_list_header": "*Quiz programmés dans ce channel*",
         "cmd.schedule_list_item": "• `{id}` : {when}{recurrence} — `{theme}`, {n} questions, `{code}` (par <@{user}>)",
@@ -110,6 +110,7 @@ MESSAGES: dict[str, dict[str, str]] = {
         "day.0": "lun", "day.1": "mar", "day.2": "mer", "day.3": "jeu", "day.4": "ven", "day.5": "sam", "day.6": "dim",
         # scheduled games
         "schedule.reminder": "<!here> ⏰ Le quiz *{title}* commence dans {minutes} minutes ! (programmé par <@{user}>)",
+        "schedule.reminder_one": "<!here> ⏰ Le quiz *{title}* commence dans 1 minute, à vos marques ! (programmé par <@{user}>)",
         "schedule.skipped_busy": "Le quiz programmé `{id}` n'a pas été lancé : un quiz était déjà en cours dans ce channel.",
         "schedule.failed": "Le quiz programmé `{id}` n'a pas pu être lancé : {err}",
         "cmd.lang_current": "Langue du bot dans ce channel : *{name}* (`{code}`). Change-la avec `/quiz lang <code>` ({codes}).",
@@ -120,8 +121,8 @@ MESSAGES: dict[str, dict[str, str]] = {
             "• `/quiz list` : liste les thèmes et leur nombre de questions par langue\n"
             "• `/quiz start <thème> [n] [langue]` : n questions du thème tirées au hasard (5 à 25, 10 par défaut)\n"
             "• `/quiz start random [n] [langue]` : pareil, en mélangeant tous les thèmes\n"
-            "• `/quiz schedule <quand> <thème> [n] [langue] [jours]` : programme un quiz, avec un rappel 5 minutes "
-            "avant. `16h` seul = du lundi au vendredi ; `lun,mer,ven`, `tous-les-jours`, `une-fois` ou une date "
+            "• `/quiz schedule <quand> <thème> [n] [langue] [jours]` : programme un quiz, avec un rappel 10 minutes "
+            "puis 1 minute avant. `16h` seul = du lundi au vendredi ; `lun,mer,ven`, `tous-les-jours`, `une-fois` ou une date "
             "(`25/12 18:30`) pour changer. `/quiz schedule` seul liste les quiz programmés\n"
             "• `/quiz unschedule <id>` : annule un quiz programmé\n"
             "• `/quiz stop` : arrête le quiz en cours\n"
@@ -210,7 +211,7 @@ MESSAGES: dict[str, dict[str, str]] = {
         "cmd.schedule_too_many": "Too many quizzes scheduled in this channel (max {max}). Cancel one with `/quiz unschedule <id>`.",
         "cmd.schedule_done": (
             "📅 Quiz *{title}* ({n} questions, `{code}`) scheduled for {when}{recurrence} (id `{id}`).\n"
-            "The channel will be pinged {minutes} minutes before. Cancel with `/quiz unschedule {id}`."
+            "The channel will be pinged 10 minutes and 1 minute before. Cancel with `/quiz unschedule {id}`."
         ),
         "cmd.schedule_list_header": "*Quizzes scheduled in this channel*",
         "cmd.schedule_list_item": "• `{id}`: {when}{recurrence} — `{theme}`, {n} questions, `{code}` (by <@{user}>)",
@@ -225,6 +226,7 @@ MESSAGES: dict[str, dict[str, str]] = {
         "day.0": "Mon", "day.1": "Tue", "day.2": "Wed", "day.3": "Thu", "day.4": "Fri", "day.5": "Sat", "day.6": "Sun",
         # scheduled games
         "schedule.reminder": "<!here> ⏰ The *{title}* quiz starts in {minutes} minutes! (scheduled by <@{user}>)",
+        "schedule.reminder_one": "<!here> ⏰ The *{title}* quiz starts in 1 minute, get ready! (scheduled by <@{user}>)",
         "schedule.skipped_busy": "Scheduled quiz `{id}` was not started: a quiz was already running in this channel.",
         "schedule.failed": "Scheduled quiz `{id}` could not be started: {err}",
         "cmd.lang_current": "Bot language in this channel: *{name}* (`{code}`). Change it with `/quiz lang <code>` ({codes}).",
@@ -235,8 +237,8 @@ MESSAGES: dict[str, dict[str, str]] = {
             "• `/quiz list`: list the themes and their number of questions per language\n"
             "• `/quiz start <theme> [n] [language]`: n random questions from the theme (5 to 25, 10 by default)\n"
             "• `/quiz start random [n] [language]`: same, mixing every theme\n"
-            "• `/quiz schedule <when> <theme> [n] [language] [days]`: schedule a quiz, with a reminder 5 minutes "
-            "before. `16:00` alone = Monday to Friday; `mon,wed,fri`, `daily`, `once` or a date "
+            "• `/quiz schedule <when> <theme> [n] [language] [days]`: schedule a quiz, with reminders 10 minutes "
+            "and 1 minute before. `16:00` alone = Monday to Friday; `mon,wed,fri`, `daily`, `once` or a date "
             "(`25/12 18:30`) to change it. `/quiz schedule` alone lists the scheduled quizzes\n"
             "• `/quiz unschedule <id>`: cancel a scheduled quiz\n"
             "• `/quiz stop`: stop the running quiz\n"
