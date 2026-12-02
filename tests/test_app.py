@@ -24,6 +24,9 @@ class Client:
     async def chat_postEphemeral(self, **kw):
         self.eph.append(kw)
 
+    async def views_open(self, **kw):
+        self.views = getattr(self, "views", []) + [kw]
+
 
 class FullClient:
     """Enough async no-ops for a Runner to run end to end without a network."""
@@ -338,3 +341,50 @@ async def test_fire_scheduled_starts_game_or_reports():
         await asyncio.gather(*list(app.tasks))
     finally:
         app.runners.clear()
+
+
+async def test_multiple_answer_modal_open_and_submit():
+    quiz = parse_quiz({"questions": [{"question": "Even?", "choices": ["3", "4", "7", "10"], "answer": [1, 3]}]}, "t")
+    game = Game(quiz=quiz, channel="C1")
+    now = {"t": 0.0}
+    game.open_question(0, 0.0)
+    app.runners["C1"] = FakeRunner(game, now)
+    try:
+        client = Client()
+        await app.multi_open_action(Ack(), {**_body(), "trigger_id": "T1"}, {"value": f"{game.id}:0"}, client)
+        (opened,) = client.views
+        assert opened["trigger_id"] == "T1" and opened["view"]["private_metadata"] == f"C1:{game.id}:0"
+        assert client.eph == []  # no message in the channel
+
+        def submission(values):
+            options = [{"value": str(v)} for v in values]
+            state = {"values": {"selection": {"choices": {"selected_options": options}}}}
+            return {"private_metadata": f"C1:{game.id}:0", "state": state}
+
+        ack = Ack()
+        await app.multi_submit(ack, _body(), submission([1, 3]))
+        assert ack.args == () and game.selection("U1") == {1, 3}
+
+        await app.multi_open_action(Ack(), {**_body(), "trigger_id": "T2"}, {"value": f"{game.id}:0"}, client)
+        initial = client.views[-1]["view"]["blocks"][1]["element"]["initial_options"]
+        assert [o["value"] for o in initial] == ["1", "3"]  # reopening shows the current selection
+
+        await app.multi_submit(Ack(), _body(), submission([]))
+        assert game.selection("U1") == frozenset() and game.n_voters == 0  # untick all = no vote
+
+        now["t"] = 999
+        late = AckKw()
+        await app.multi_submit(late, _body(), submission([1]))
+        assert late.kw["response_action"] == "errors" and "Too late" in late.kw["errors"]["selection"]
+        await app.multi_open_action(Ack(), {**_body(), "trigger_id": "T3"}, {"value": f"{game.id}:0"}, client)
+        assert "Too late" in client.eph[-1]["text"] and len(client.views) == 2
+    finally:
+        app.runners.pop("C1", None)
+
+
+class AckKw:
+    def __init__(self):
+        self.kw = None
+
+    async def __call__(self, *a, **kw):
+        self.kw = kw

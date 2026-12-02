@@ -133,9 +133,10 @@ questions:
 ```
 
 `choices` can hold up to 10 answers (buttons A to J): 6 choices make a hard question harder to guess.
-With a list in `answer` ("Which of these numbers are even?"), the question becomes **multiple choice**: it shows
-"Several right answers", each button toggles a choice in or out of the player's selection (shown to them privately),
-and only the exact set of right answers scores. Speed points use the time of the player's last change.
+With a list in `answer` ("Which of these numbers are even?"), the question becomes **multiple choice**: instead of
+letter buttons it shows a "Pick my answers" button that opens a modal with one checkbox per choice (pre-ticked with the
+player's current selection, so they can reopen it to change their mind until the timer ends). Nothing is posted in
+the channel. Only the exact set of right answers scores; speed points use the time of the last submission.
 `difficulty` multiplies the speed points (easy ×0.75, medium ×1, hard ×1.5; unset counts as medium, the streak
 bonus is not multiplied) and shows a badge under the question: 🟢 / 🟡 / 🔴, or ⚪ "Undetermined difficulty" when it is not set. Set it on
 every question (or as the file default).

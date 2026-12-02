@@ -348,13 +348,62 @@ async def vote_action(ack, body, action, client):
         game = runner.game
         res = game.vote(user, q_index, choice, runner.clock())
         if res is VoteResult.OK:
-            text = render.vote_ack(game.question, game.selection(user), game.lang)
+            text = render.vote_ack(game.question, choice, game.lang)
         elif res is VoteResult.INVALID:
             return
         else:
             text = i18n.t(game.lang, "vote.too_late")
 
     await client.chat_postEphemeral(channel=channel, user=user, text=text)
+
+
+@app.action("multi_open")
+async def multi_open_action(ack, body, action, client):
+    """Opens the checkbox modal of a multiple-answer question, pre-ticked with the player's selection."""
+    await ack()
+    user = body["user"]["id"]
+    channel = body["channel"]["id"]
+    try:
+        game_id, q_index = action["value"].split(":")
+        q_index = int(q_index)
+    except (KeyError, ValueError):
+        return
+    runner = runners.get(channel)
+    if runner is None or runner.game.id != game_id:
+        await client.chat_postEphemeral(channel=channel, user=user, text=i18n.t(_channel_lang(channel), "vote.no_game"))
+        return
+    game = runner.game
+    if q_index != game.current or not game.is_open or game.remaining(runner.clock()) <= 0:
+        await client.chat_postEphemeral(channel=channel, user=user, text=i18n.t(game.lang, "vote.too_late"))
+        return
+    view = render.multi_modal(
+        game.question, q_index, game.n_questions, game.id, channel, game.selection(user), game.lang
+    )
+    await client.views_open(trigger_id=body["trigger_id"], view=view)
+
+
+@app.view(render.MULTI_CALLBACK)
+async def multi_submit(ack, body, view):
+    """Records the ticked choices; refuses (error shown in the modal) once the question is closed."""
+    user = body["user"]["id"]
+    try:
+        channel, game_id, q_index = view["private_metadata"].split(":")
+        q_index = int(q_index)
+        picked = view["state"]["values"][render.MULTI_BLOCK][render.MULTI_ACTION]["selected_options"] or []
+        selection = frozenset(int(o["value"]) for o in picked)
+    except (KeyError, ValueError):
+        await ack()
+        return
+    runner = runners.get(channel)
+    if runner is None or runner.game.id != game_id:
+        error = i18n.t(_channel_lang(channel), "vote.no_game")
+    else:
+        res = runner.game.set_selection(user, q_index, selection, runner.clock())
+        if res is VoteResult.OK:
+            await ack()
+            return
+        error = i18n.t(runner.game.lang, "vote.too_late")
+    await ack(response_action="errors", errors={render.MULTI_BLOCK: error})
 
 
 async def main() -> None:

@@ -107,6 +107,20 @@ class Game:
             self.votes.pop(user, None)  # everything unticked: no vote
         return VoteResult.OK
 
+    def set_selection(self, user: str, q_index: int, selection: frozenset[int], now: float) -> VoteResult:
+        """Replaces `user`'s whole selection (multiple-answer questions, submitted from a modal)."""
+        if q_index != self.current:
+            return VoteResult.STALE
+        if not self.is_open or now >= self.closes_at:
+            return VoteResult.CLOSED
+        if not all(0 <= c < len(self.question.choices) for c in selection):
+            return VoteResult.INVALID
+        if selection:
+            self.votes[user] = (frozenset(selection), now)
+        else:
+            self.votes.pop(user, None)
+        return VoteResult.OK
+
     def selection(self, user: str) -> frozenset[int]:
         """The choices `user` currently selects for the open question (empty if none)."""
         return self.votes.get(user, (frozenset(), 0.0))[0]

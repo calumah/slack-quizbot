@@ -28,7 +28,12 @@ MESSAGES: dict[str, dict[str, str]] = {
         # question
         "question.title": "Question {n}/{total}",
         "question.votes": "🗳️ {n} vote(s)",
-        "question.multiple": "☑️ Plusieurs bonnes réponses : sélectionne-les toutes (clique à nouveau pour retirer un choix).",
+        "question.multiple": "☑️ Plusieurs bonnes réponses : clique sur « Choisir mes réponses » et coche-les toutes.",
+        "multi.button": "☑️ Choisir mes réponses",
+        "multi.submit": "Valider",
+        "multi.close": "Annuler",
+        "multi.label": "Coche toutes les bonnes réponses",
+        "multi.hint": "Seule la combinaison exacte rapporte des points. Tu peux rouvrir cette fenêtre pour changer ta sélection jusqu'à la fin du chrono.",
         # reveal
         "reveal.fallback": "Question {n}/{total} : réponse {good}",
         "reveal.header_done": "Question {n}/{total} — terminé",
@@ -52,12 +57,6 @@ MESSAGES: dict[str, dict[str, str]] = {
             "✅ Ton vote : *{letter} — {choice}*\n"
             "_Tu peux changer d'avis jusqu'à la fin du chrono._"
         ),
-        "vote.ack_multiple": (
-            "✅ Ta sélection :\n{picked}\n"
-            "_Plusieurs bonnes réponses : clique sur un bouton pour l'ajouter ou le retirer. "
-            "Seule la combinaison exacte rapporte des points._"
-        ),
-        "vote.cleared": "↩️ Ta sélection est vide : tu ne votes plus pour cette question.",
         "vote.too_late": "⏱️ Trop tard, le vote est clos pour cette question !",
         "vote.no_game": "Ce quiz est terminé.",
         # runner (errors)
@@ -151,7 +150,12 @@ MESSAGES: dict[str, dict[str, str]] = {
         # question
         "question.title": "Question {n}/{total}",
         "question.votes": "🗳️ {n} vote(s)",
-        "question.multiple": "☑️ Several right answers: select all of them (click again to remove a choice).",
+        "question.multiple": "☑️ Several right answers: click “Pick my answers” and tick all of them.",
+        "multi.button": "☑️ Pick my answers",
+        "multi.submit": "Submit",
+        "multi.close": "Cancel",
+        "multi.label": "Tick all the right answers",
+        "multi.hint": "Only the exact combination scores. You can reopen this window to change your selection until the timer ends.",
         # reveal
         "reveal.fallback": "Question {n}/{total}: answer {good}",
         "reveal.header_done": "Question {n}/{total} — done",
@@ -175,12 +179,6 @@ MESSAGES: dict[str, dict[str, str]] = {
             "✅ Your vote: *{letter} — {choice}*\n"
             "_You can change your mind until the timer ends._"
         ),
-        "vote.ack_multiple": (
-            "✅ Your selection:\n{picked}\n"
-            "_Several right answers: click a button to add or remove it. "
-            "Only the exact combination scores._"
-        ),
-        "vote.cleared": "↩️ Your selection is empty: you no longer vote on this question.",
         "vote.too_late": "⏱️ Too late, voting is closed for this question!",
         "vote.no_game": "This quiz is over.",
         # runner (errors)

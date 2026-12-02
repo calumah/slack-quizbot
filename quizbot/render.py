@@ -106,15 +106,7 @@ def question(
         {
             "type": "actions",
             "block_id": f"vote:{game_id}:{q_index}",
-            "elements": [
-                {
-                    "type": "button",
-                    "action_id": f"vote_{i}",
-                    "text": {"type": "plain_text", "text": LETTERS[i]},
-                    "value": f"{game_id}:{q_index}:{i}",
-                }
-                for i in range(len(q.choices))
-            ],
+            "elements": _vote_buttons(q, game_id, q_index, lang),
         },
         _context("   ·   ".join(filter(None, [_countdown(remaining, q.time), voters, _difficulty(q, lang)]))),
     ]
@@ -197,12 +189,64 @@ def leaderboard(
     return text, blocks
 
 
-def vote_ack(q: Question, selection: frozenset[int], lang: str = DEFAULT_LANG) -> str:
-    """Private confirmation of a player's current vote (their whole selection on a multiple-answer question)."""
-    if not q.multiple:
-        (choice,) = selection
-        return t(lang, "vote.ack", letter=LETTERS[choice], choice=_esc(q.choices[choice]))
-    if not selection:
-        return t(lang, "vote.cleared")
-    picked = "\n".join(f"• *{LETTERS[i]}* — {_esc(q.choices[i])}" for i in sorted(selection))
-    return t(lang, "vote.ack_multiple", picked=picked)
+def vote_ack(q: Question, choice: int, lang: str = DEFAULT_LANG) -> str:
+    """Private confirmation of a vote on a single-answer question."""
+    return t(lang, "vote.ack", letter=LETTERS[choice], choice=_esc(q.choices[choice]))
+
+
+def _vote_buttons(q: Question, game_id: str, q_index: int, lang: str) -> list[dict]:
+    """One button per choice; a single "pick my answers" button (opening a modal) for a multiple-answer question,
+    so ticking several choices doesn't post a private message on every click."""
+    if q.multiple:
+        return [{
+            "type": "button",
+            "action_id": "multi_open",
+            "style": "primary",
+            "text": {"type": "plain_text", "text": t(lang, "multi.button")},
+            "value": f"{game_id}:{q_index}",
+        }]
+    return [
+        {
+            "type": "button",
+            "action_id": f"vote_{i}",
+            "text": {"type": "plain_text", "text": LETTERS[i]},
+            "value": f"{game_id}:{q_index}:{i}",
+        }
+        for i in range(len(q.choices))
+    ]
+
+
+MULTI_CALLBACK = "multi_vote"
+MULTI_BLOCK, MULTI_ACTION = "selection", "choices"
+
+
+def multi_modal(
+    q: Question, q_index: int, n_questions: int, game_id: str, channel: str, selection: frozenset[int], lang: str
+) -> dict:
+    """Modal with one checkbox per choice, pre-ticked with the player's current selection."""
+    options = [
+        {"text": {"type": "mrkdwn", "text": f"*{LETTERS[i]}* — {_esc(c)}"[:150]}, "value": str(i)}
+        for i, c in enumerate(q.choices)
+    ]
+    checkboxes: dict = {"type": "checkboxes", "action_id": MULTI_ACTION, "options": options}
+    if selection:
+        checkboxes["initial_options"] = [options[i] for i in sorted(selection)]
+    return {
+        "type": "modal",
+        "callback_id": MULTI_CALLBACK,
+        "private_metadata": f"{channel}:{game_id}:{q_index}",
+        "title": {"type": "plain_text", "text": _title(lang, q_index, n_questions)[:24]},
+        "submit": {"type": "plain_text", "text": t(lang, "multi.submit")},
+        "close": {"type": "plain_text", "text": t(lang, "multi.close")},
+        "blocks": [
+            _section(f"*{_esc(q.text)}*"),
+            {
+                "type": "input",
+                "block_id": MULTI_BLOCK,
+                "optional": True,  # submitting with nothing ticked withdraws the vote
+                "label": {"type": "plain_text", "text": t(lang, "multi.label")},
+                "element": checkboxes,
+            },
+            _context(t(lang, "multi.hint")),
+        ],
+    }

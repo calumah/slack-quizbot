@@ -40,12 +40,25 @@ def test_question_always_shows_a_difficulty_badge():
     assert "⚪ Difficulté indéterminée" in _question_blocks(lang="fr")
 
 
-def test_multiple_answer_question_and_vote_ack():
+def test_multiple_answer_question_has_one_button_opening_a_modal():
     q = parse_quiz({"questions": [{"question": "Even?", "choices": ["3", "4", "7", "10"], "answer": [1, 3]}]}, "t").questions[0]
     _, blocks = render.question(q, 0, 1, "g", 10, 0, lang="fr")
+    (actions,) = [b for b in blocks if b["type"] == "actions"]
+    (button,) = actions["elements"]
+    assert button["action_id"] == "multi_open" and button["value"] == "g:0"
     assert "Plusieurs bonnes réponses" in json.dumps(blocks, ensure_ascii=False)
-    assert "B* — 4" in render.vote_ack(q, frozenset({1, 3}), "en") and "D* — 10" in render.vote_ack(q, frozenset({1, 3}), "en")
-    assert "empty" in render.vote_ack(q, frozenset(), "en")
+
+    view = render.multi_modal(q, 0, 10, "g", "C1", frozenset({1}), "en")
+    assert view["callback_id"] == render.MULTI_CALLBACK and view["private_metadata"] == "C1:g:0"
+    (field,) = [b for b in view["blocks"] if b["type"] == "input"]
+    box = field["element"]
+    assert [o["value"] for o in box["options"]] == ["0", "1", "2", "3"]
+    assert [o["value"] for o in box["initial_options"]] == ["1"]
+    assert field["optional"] is True
+    assert "initial_options" not in render.multi_modal(q, 0, 10, "g", "C1", frozenset(), "en")["blocks"][1]["element"]
+
     single = parse_quiz({"questions": [{"question": "Q?", "choices": ["a", "b"], "answer": 0}]}, "t").questions[0]
-    assert "Several" not in json.dumps(render.question(single, 0, 1, "g", 10, 0)[1])
-    assert "A — a" in render.vote_ack(single, frozenset({0}), "en")
+    _, blocks = render.question(single, 0, 1, "g", 10, 0)
+    (actions,) = [b for b in blocks if b["type"] == "actions"]
+    assert [e["action_id"] for e in actions["elements"]] == ["vote_0", "vote_1"]
+    assert "Several" not in json.dumps(blocks)
