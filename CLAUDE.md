@@ -20,16 +20,17 @@ votes stay secret until the timer ends, then answers, winners and a speed-based 
 | Path | Role |
 |---|---|
 | `app.py` | Bolt handlers: `/quiz` subcommands (`list` with per-language totals, `start`, `schedule`, `unschedule`, `stop`, `lang`), button clicks, per-channel language |
-| `quizbot/quizzes.py` | Recursive scan (`scan` → `Catalog` of `Theme`s), YAML validation (`parse_file`), `build_quiz` (5–25 random questions, default 10; `random` mixes all themes) |
+| `quizbot/quizzes.py` | Recursive scan of one or more roots (`scan` → `Catalog` of `Theme`s; same (theme, lang) merged across roots, duplicate within a root = error; `parse_dirs` splits `QUIZ_DIR` on `os.pathsep`), YAML validation (`parse_file`), `build_quiz` (5–25 random questions, default 10; `random` mixes all themes) |
 | `quizbot/game.py` | Pure game logic: votes, scoring (500–1000 pts speed bonus × difficulty), streaks, leaderboard |
 | `quizbot/render.py` | Block Kit message builders |
-| `quizbot/runner.py` | Game flow: post question, timer updates, reveal, image upload (`files:write`) |
-| `quizbot/openquizzdb.py` | CLI importer from openquizzdb.org (CC BY-SA 4.0, French only, 4 questions per quiz): `list`, `import CATEGORY=theme[:Title]`; writes a marker-delimited generated block in `quizzes/fr/<theme>.yaml`, cache in `.cache/openquizzdb/` |
+| `quizbot/runner.py` | Game flow: post question, timer updates, reveal; an image Slack rejects is dropped and the starter warned |
+| `quizbot/openquizzdb.py` | CLI importer from openquizzdb.org (CC BY-SA 4.0, French only, 4 questions per quiz): `list`, `import CATEGORY=theme[:Title]`; writes a marker-delimited generated block in `quizzes-openquizzdb/fr/<theme>.yaml` (own gitignored root, never mixed with hand-written questions), cache in `.cache/openquizzdb/` |
 | `quizbot/scheduler.py` | Scheduled games: `parse_when` (`18h30`, `25/12 18:30`, `2026-12-25 18:30` in `QUIZ_TZ`), `parse_days` (`lun,mer,ven`, `tous-les-jours`, `une-fois`…), `Scheduler` (JSON file `SCHEDULE_FILE`, one asyncio task per entry: `@here` reminder 5 min before, then start; recurring entries re-armed for their next weekday, in their stored `tz`) |
 | `quizbot/i18n.py` | `MESSAGES` catalog (`en`, `fr`), `t()`, `normalize_lang`, `resolve_lang` |
-| `quizzes/` | One YAML per (theme, lang), any folder layout (re-read on every command). **Only `quizzes/example/` is versioned** (theme `example`, en + fr, uses every field); the rest is local, gitignored, bind-mounted in Docker |
+| `quizzes/` | Hand-written quizzes: one YAML per (theme, lang), any folder layout (re-read on every command). **Only `quizzes/example/` is versioned** (theme `example`, en + fr, uses every field); the rest is local, gitignored, bind-mounted in Docker |
+| `quizzes-openquizzdb/` | Local OpenQuizzDB import (gitignored, CC BY-SA). `QUIZ_DIR` defaults to `quizzes:quizzes-openquizzdb` |
 | `LICENSE` | GNU GPL v3 (official text); project is `GPL-3.0-or-later` (`pyproject.toml`). Imported OpenQuizzDB content stays CC BY-SA 4.0 |
-| `manifest.json` | Slack app manifest (scopes: `chat:write`, `commands`, `channels:join`, `files:write`) |
+| `manifest.json` | Slack app manifest (scopes: `chat:write`, `commands`, `channels:join`) |
 | `tests/` | pytest suite, one file per module + `test_app.py`; `tests/fixtures/quizzes/` = fixed quizzes for tests (never depend on local `quizzes/` content) |
 
 ## Key behaviors
@@ -50,10 +51,10 @@ votes stay secret until the timer ends, then answers, winners and a speed-based 
   `time_per_question` (>= 5, default 20 s), `difficulty` (file default), `questions[]` with `question`, `choices` (2–10), `answer` (index or list),
   optional `time` (overrides `time_per_question`), `difficulty` (`easy`/`medium`/`hard` → speed points ×0.75/×1/×1.5,
   unset = medium, badge shown only when set; `DIFFICULTY_MULTIPLIERS` in `quizzes.py`), `explanation`, `source` (http(s) URL, rendered as a
-  localized "Learn more" link at reveal), `image` (URL or path relative to the YAML file,
-  must stay inside `quizzes/`), `image_alt`. A second file for the same (theme, lang) is reported as invalid.
+  localized "Learn more" link at reveal), `image` (public http(s) URL only, no local files;
+  extension, if any, must be png/jpg/gif; prefer Wikimedia Commons PNG thumbnails `upload.wikimedia.org/.../330px-X.svg.png`), `image_alt`. A second file for the same (theme, lang) in the same root is reported as invalid; across roots they merge.
 - Quiz content outside `quizzes/example/` is local (not in the repo): don't assume which themes exist.
-  The local set is mostly French questions imported from OpenQuizzDB.
+  The local set is mostly French questions imported from OpenQuizzDB (in `quizzes-openquizzdb/`).
 
 - OpenQuizzDB files are not valid YAML (`mise à jour: -`, unquoted ` : `): the importer parses them line by line.
   Their download page is `download.php?id=N` and links a tokenized `download.openquizzdb.org/.../openquizzdb_N.yaml`.
@@ -68,7 +69,7 @@ uv run pytest         # tests (asyncio_mode=auto)
 uv run ruff check .   # lint
 ```
 
-Docker: `docker build -t quizbot . && docker run -d --env-file .env -v ./quizzes:/app/quizzes -v ./data:/app/data quizbot`.
+Docker: `docker build -t quizbot . && docker run -d --env-file .env -v ./quizzes:/app/quizzes -v ./quizzes-openquizzdb:/app/quizzes-openquizzdb -v ./data:/app/data quizbot`.
 
 ## When changing things
 

@@ -12,8 +12,10 @@ its own YAML format:
           wikipédia: https://fr.wikipedia.org/wiki/...  (-> source, unless it's a bare placeholder)
 
 Imported questions are converted to our format and written into the `fr` file of the target
-theme, inside a generated block delimited by markers. Re-running an import replaces that
-block and leaves hand-written questions untouched. Downloads are cached in `.cache/openquizzdb/`.
+theme in their own quiz folder, `quizzes-openquizzdb/` by default (gitignored: the content stays
+CC BY-SA and never mixes with your own questions, which the bot merges in from `quizzes/` or any
+other folder listed in `QUIZ_DIR`). Each category is a generated block delimited by markers;
+re-running an import replaces that block only. Downloads are cached in `.cache/openquizzdb/`.
 
 Usage:
     uv run python -m quizbot.openquizzdb list
@@ -245,7 +247,7 @@ def cmd_import(fetcher: Fetcher, quiz_dir: Path, mappings: list[str], limit: int
 
         theme = catalog.themes.get(theme_id)
         if theme and LANG in theme.sources:
-            path = quiz_dir / theme.sources[LANG]
+            path = quiz_dir / theme.sources[LANG][0]
             content = path.read_text(encoding="utf-8")
         else:
             path = quiz_dir / LANG / f"{theme_id}.yaml"
@@ -284,7 +286,7 @@ def cmd_import(fetcher: Fetcher, quiz_dir: Path, mappings: list[str], limit: int
             continue
         new_content = splice_block(content, category, render_block(category, converted))
         try:
-            parse_file(yaml.safe_load(new_content), str(path), base_dir=path.parent, root=quiz_dir)
+            parse_file(yaml.safe_load(new_content), str(path))
         except QuizError as e:
             raise SystemExit(f"Generated file would be invalid, nothing written: {e}") from e
         rel = path.relative_to(quiz_dir)
@@ -298,7 +300,7 @@ def cmd_import(fetcher: Fetcher, quiz_dir: Path, mappings: list[str], limit: int
 def main(argv: list[str] | None = None) -> None:
     root = Path(__file__).resolve().parent.parent
     parser = argparse.ArgumentParser(prog="python -m quizbot.openquizzdb", description=__doc__.split("\n")[0])
-    parser.add_argument("--quiz-dir", type=Path, default=root / "quizzes")
+    parser.add_argument("--quiz-dir", type=Path, default=root / "quizzes-openquizzdb", help="target quiz folder")
     parser.add_argument("--cache-dir", type=Path, default=root / ".cache" / "openquizzdb")
     parser.add_argument("--refresh", action="store_true", help="ignore the download cache")
     parser.add_argument("--delay", type=float, default=0.5, help="seconds between requests (default 0.5)")

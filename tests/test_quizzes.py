@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 
 import pytest
@@ -9,6 +10,7 @@ from quizbot.quizzes import (
     QuizError,
     build_quiz,
     is_random_name,
+    parse_dirs,
     parse_file,
     parse_quiz,
     scan,
@@ -48,8 +50,8 @@ def test_test_fixtures_are_valid():
 
 
 def test_local_quizzes_are_all_valid():
-    """Whatever is in the local, unversioned quizzes/ folder must at least be valid."""
-    assert scan(ROOT / "quizzes").errors == []
+    """Whatever is in the local, unversioned quiz folders (default `QUIZ_DIR`) must at least be valid."""
+    assert scan([ROOT / "quizzes", ROOT / "quizzes-openquizzdb"]).errors == []
 
 
 def test_scan_is_recursive_and_groups_by_theme_and_lang(tmp_path):
@@ -75,6 +77,39 @@ def test_scan_rejects_second_file_for_same_theme_and_lang(tmp_path):
     [(path, err)] = catalog.errors
     assert path == "sub/b.yaml"
     assert "already defined by a.yaml" in str(err)
+
+
+def test_scan_merges_same_theme_across_roots(tmp_path):
+    mine, imported = tmp_path / "mine", tmp_path / "imported"
+    _write(mine / "fr" / "history.yaml", "history", "fr", 5, title="Histoire")
+    _write(mine / "en" / "history.yaml", "history", "en", 6)
+    _write(imported / "fr" / "history.yaml", "history", "fr", 8, title="Histoire (import)")
+    _write(imported / "fr" / "arts.yaml", "arts", "fr", 7)
+    catalog = scan([mine, imported, tmp_path / "missing"])
+    assert catalog.errors == []
+    history = catalog.themes["history"]
+    assert history.counts() == {"en": 6, "fr": 13}
+    assert history.title("fr") == "Histoire"  # first root giving a title wins
+    assert history.sources["fr"] == ["mine/fr/history.yaml", "imported/fr/history.yaml"]
+    assert catalog.themes["arts"].counts() == {"fr": 7}
+
+
+def test_scan_still_rejects_duplicates_within_one_root_of_several(tmp_path):
+    a, b = tmp_path / "a", tmp_path / "b"
+    _write(a / "x.yaml", "movies", "fr", 5)
+    _write(b / "x.yaml", "movies", "fr", 5)
+    _write(b / "y.yaml", "movies", "fr", 6)
+    catalog = scan([a, b])
+    assert catalog.themes["movies"].counts() == {"fr": 10}
+    [(path, err)] = catalog.errors
+    assert path == "b/y.yaml"
+    assert "already defined by b/x.yaml" in str(err)
+
+
+def test_parse_dirs():
+    sep = os.pathsep
+    assert parse_dirs(f"quizzes{sep} ../more {sep}{sep}") == [Path("quizzes"), Path("../more")]
+    assert parse_dirs("") == []
 
 
 def test_scan_reports_invalid_files(tmp_path):
@@ -194,66 +229,49 @@ def test_random_quiz_errors_when_lang_empty(tmp_path):
 
 # --- Images -----------------------------------------------------------------
 
-PNG = bytes.fromhex(
-    "89504e470d0a1a0a0000000d4948445200000001000000010806000000"
-    "1f15c4890000000d49444154789c63f8ffff3f0005fe02fea7d6a4c50000000049454e44ae426082"
-)
+FLAG = "https://upload.wikimedia.org/wikipedia/commons/thumb/4/4b/Flag_of_Chad.svg/330px-Flag_of_Chad.svg.png"
 
 
-def test_image_url_and_local(tmp_path):
-    (tmp_path / "img").mkdir()
-    (tmp_path / "img" / "a.png").write_bytes(PNG)
+def test_image_url():
     quiz = parse_quiz(
         {
             "questions": [
-                {**_q()["questions"][0], "image": "https://example.com/x.png", "image_alt": "x"},
-                {**_q()["questions"][0], "image": "img/a.png"},
+                {**_q()["questions"][0], "image": f" {FLAG} ", "image_alt": "x"},
+                {**_q()["questions"][0], "image": "https://example.com/photo.JPG?size=large"},
+                {**_q()["questions"][0], "image": "https://example.com/render?id=3"},  # no extension: allowed
             ]
         },
         "t",
-        base_dir=tmp_path,
     )
-    assert quiz.questions[0].image_url == "https://example.com/x.png"
+    assert quiz.questions[0].image_url == FLAG
     assert quiz.questions[0].image_alt == "x"
-    assert quiz.questions[1].image_path == (tmp_path / "img" / "a.png").resolve()
-    assert quiz.questions[1].image_url is None
+    assert quiz.questions[1].image_url.endswith("?size=large")
+    assert quiz.questions[2].image_url == "https://example.com/render?id=3"
 
 
 @pytest.mark.parametrize(
     "image, msg",
     [
-        ("missing.png", "not found"),
-        ("doc.txt", "format"),
-        ("../outside.png", "folder"),
-        ("/etc/passwd", "folder"),
-        (42, "image"),
+        ("images/flag.png", "http"),  # local files are no longer supported
+        ("../flag.png", "http"),
+        ("ftp://example.com/a.png", "http"),
+        (42, "http"),
+        ("https://example.com/a.webp", "format"),
+        ("https://commons.wikimedia.org/wiki/File:Flag_of_Chad.svg", "thumbnail"),
+        ("https://example.com/" + "a" * 3000 + ".png", "too long"),
     ],
 )
-def test_invalid_images(tmp_path, image, msg):
-    (tmp_path / "doc.txt").write_text("x")
+def test_invalid_images(image, msg):
     data = {"questions": [{**_q()["questions"][0], "image": image}]}
     with pytest.raises(QuizError, match=msg):
-        parse_quiz(data, "t", base_dir=tmp_path)
+        parse_quiz(data, "t")
 
 
-def test_image_path_relative_to_file_but_confined_to_root(tmp_path):
-    (tmp_path / "images").mkdir()
-    (tmp_path / "images" / "a.png").write_bytes(PNG)
-    (tmp_path / "fr").mkdir()
-    data = {**_q(), "theme": "flags", "lang": "fr"}
-    data["questions"] = [{**data["questions"][0], "image": "../images/a.png"}]
-    qf = parse_file(data, "fr/f.yaml", base_dir=tmp_path / "fr", root=tmp_path)
-    assert qf.questions[0].image_path == (tmp_path / "images" / "a.png").resolve()
-    data["questions"] = [{**data["questions"][0], "image": "../../a.png"}]
-    with pytest.raises(QuizError, match="folder"):
-        parse_file(data, "fr/f.yaml", base_dir=tmp_path / "fr", root=tmp_path)
-
-
-def test_example_images_exist():
+def test_example_images_are_urls():
     example = scan(EXAMPLE).themes["example"]
     for questions in example.questions.values():
-        with_image = [q for q in questions if q.image_path]
-        assert with_image and all(q.image_path.is_file() for q in with_image)
+        with_image = [q for q in questions if q.image_url]
+        assert with_image and all(q.image_url.startswith("https://") for q in with_image)
 
 
 def test_source_url_is_parsed():

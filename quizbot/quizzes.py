@@ -1,18 +1,22 @@
 """Loading and validation of quizzes in YAML format.
 
-Quiz files can live anywhere under the quizzes folder (any sub-folder layout). Each file
-declares the `theme` it belongs to and the `lang` its questions are written in, and there is
-one file per (theme, lang). A game draws 5 to 25 random questions from a theme in a language,
+Quiz files can live anywhere under one or more quiz folders (any sub-folder layout). Each file
+declares the `theme` it belongs to and the `lang` its questions are written in. Within a folder
+there is one file per (theme, lang); several folders (e.g. your own questions and an imported set)
+add their questions to the same themes. A game draws 5 to 25 random questions from a theme in a language,
 or from every theme in that language for the random keyword.
 """
 
 from __future__ import annotations
 
+import os
 import random
 import re
 import unicodedata
+from collections.abc import Sequence
 from dataclasses import dataclass, field
-from pathlib import Path
+from pathlib import Path, PurePosixPath
+from urllib.parse import urlparse
 
 import yaml
 
@@ -21,6 +25,7 @@ from quizbot.i18n import normalize_lang
 MAX_CHOICES = 10
 LETTERS = "ABCDEFGHIJ"
 IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".gif"}  # formats Slack accepts in an image block
+IMAGE_URL_MAX = 3000
 
 # Number of questions drawn for a game (clamped to MIN..MAX).
 QUESTIONS_MIN = 5
@@ -57,8 +62,7 @@ class Question:
     explanation: str | None = None
     difficulty: str | None = None  # key of DIFFICULTY_MULTIPLIERS, None = unspecified (medium)
     source: str | None = None  # URL to learn more (e.g. a Wikipedia article), shown with the answer
-    image_url: str | None = None  # publicly hosted image
-    image_path: Path | None = None  # local image, uploaded to Slack when the quiz starts
+    image_url: str | None = None  # public http(s) image URL (e.g. a Wikimedia Commons PNG thumbnail)
     image_alt: str | None = None
 
 
@@ -69,32 +73,24 @@ class Quiz:
     questions: tuple[Question, ...] = field(default_factory=tuple)
 
 
-def _parse_image(
-    raw: dict, loc: str, base_dir: Path | None, root: Path | None = None
-) -> tuple[str | None, Path | None]:
-    """Local paths are relative to `base_dir` (the YAML file's folder) and must stay inside
-    `root` (the quizzes folder, defaults to `base_dir`)."""
+def _parse_image(raw: dict, loc: str) -> str | None:
+    """`image` must be a public http(s) URL that Slack can fetch, in a format its image block
+    supports (png, jpg, gif). Local files are not supported."""
     image = raw.get("image")
     if image is None:
-        return None, None
-    if not isinstance(image, str) or not image.strip():
-        raise QuizError(f"{loc}: 'image' must be a URL or a file path")
+        return None
+    if not isinstance(image, str) or not image.strip().startswith(("http://", "https://")):
+        raise QuizError(f"{loc}: 'image' must be an http(s) URL (local files are not supported)")
     image = image.strip()
-    if image.startswith(("http://", "https://")):
-        if len(image) > 3000:
-            raise QuizError(f"{loc}: image URL too long (3000 characters max)")
-        return image, None
-    if base_dir is None:
-        raise QuizError(f"{loc}: local image not possible without a reference folder")
-    root = (root or base_dir).resolve()
-    path = (base_dir.resolve() / image).resolve()
-    if not path.is_relative_to(root):
-        raise QuizError(f"{loc}: the image must be inside the quizzes folder ({image})")
-    if path.suffix.lower() not in IMAGE_EXTS:
-        raise QuizError(f"{loc}: unsupported image format ({path.suffix}), use png, jpg or gif")
-    if not path.is_file():
-        raise QuizError(f"{loc}: image not found ({image})")
-    return None, path
+    if len(image) > IMAGE_URL_MAX:
+        raise QuizError(f"{loc}: image URL too long ({IMAGE_URL_MAX} characters max)")
+    suffix = PurePosixPath(urlparse(image).path).suffix.lower()
+    if suffix and suffix not in IMAGE_EXTS:
+        hint = ""
+        if suffix == ".svg":
+            hint = " For Wikimedia Commons, use the PNG thumbnail URL (upload.wikimedia.org/…/330px-….png)."
+        raise QuizError(f"{loc}: unsupported image format ({suffix}), Slack needs png, jpg or gif.{hint}")
+    return image
 
 
 def _parse_question(
@@ -102,8 +98,6 @@ def _parse_question(
     idx: int,
     default_time: int,
     where: str,
-    base_dir: Path | None = None,
-    root: Path | None = None,
     default_difficulty: str | None = None,
 ) -> Question:
     loc = f"{where}, question {idx + 1}"
@@ -145,7 +139,7 @@ def _parse_question(
         if len(source) > 2000:
             raise QuizError(f"{loc}: 'source' URL too long (2000 characters max)")
 
-    image_url, image_path = _parse_image(raw, loc, base_dir, root)
+    image_url = _parse_image(raw, loc)
     image_alt = raw.get("image_alt")
     if image_alt is not None and not isinstance(image_alt, str):
         raise QuizError(f"{loc}: 'image_alt' must be text")
@@ -159,14 +153,11 @@ def _parse_question(
         difficulty=difficulty,
         source=source,
         image_url=image_url,
-        image_path=image_path,
         image_alt=image_alt,
     )
 
 
-def _parse_questions(
-    data: object, where: str, base_dir: Path | None, root: Path | None
-) -> tuple[Question, ...]:
+def _parse_questions(data: object, where: str) -> tuple[Question, ...]:
     if not isinstance(data, dict):
         raise QuizError(f"{where}: the file must contain a YAML object")
     default_time = data.get("time_per_question", 20)
@@ -176,15 +167,12 @@ def _parse_questions(
     questions = data.get("questions")
     if not isinstance(questions, list) or not questions:
         raise QuizError(f"{where}: 'questions' must be a non-empty list")
-    return tuple(
-        _parse_question(q, i, default_time, where, base_dir, root, default_difficulty) for i, q in enumerate(questions)
-    )
+    return tuple(_parse_question(q, i, default_time, where, default_difficulty) for i, q in enumerate(questions))
 
 
-def parse_quiz(data: object, name: str, base_dir: Path | None = None) -> Quiz:
-    """A standalone quiz from YAML data (no theme/lang needed). `base_dir`: reference folder
-    for local image paths."""
-    questions = _parse_questions(data, f"quiz '{name}'", base_dir, None)
+def parse_quiz(data: object, name: str) -> Quiz:
+    """A standalone quiz from YAML data (no theme/lang needed)."""
+    questions = _parse_questions(data, f"quiz '{name}'")
     return Quiz(name=name, title=str(data.get("title") or name), questions=questions)
 
 
@@ -198,8 +186,8 @@ class QuizFile:
     questions: tuple[Question, ...]
 
 
-def parse_file(data: object, where: str, base_dir: Path | None = None, root: Path | None = None) -> QuizFile:
-    questions = _parse_questions(data, where, base_dir, root)
+def parse_file(data: object, where: str) -> QuizFile:
+    questions = _parse_questions(data, where)
     theme = data.get("theme")
     if not isinstance(theme, str) or not THEME_ID_RE.match(theme.strip()):
         raise QuizError(f"{where}: 'theme' is required (lowercase id, e.g. `movies`, `video-games`)")
@@ -223,7 +211,7 @@ class Theme:
     id: str
     titles: dict[str, str] = field(default_factory=dict)  # lang -> display name
     questions: dict[str, list[Question]] = field(default_factory=dict)  # lang -> questions
-    sources: dict[str, str] = field(default_factory=dict)  # lang -> file path (one file per theme and lang)
+    sources: dict[str, list[str]] = field(default_factory=dict)  # lang -> files (one per root directory)
 
     def title(self, lang: str) -> str:
         return self.titles.get(lang) or next(iter(self.titles.values()), self.id)
@@ -269,31 +257,46 @@ def _quiz_files(directory: Path) -> list[Path]:
     )
 
 
-def scan(directory: Path) -> Catalog:
-    """Load every quiz file under `directory`. Invalid files are collected in `errors`."""
+def parse_dirs(value: str) -> list[Path]:
+    """`QUIZ_DIR` value -> directories: several paths separated by `os.pathsep` (`:` on Linux/macOS)."""
+    return [Path(part.strip()) for part in value.split(os.pathsep) if part.strip()]
+
+
+def scan(directories: Path | Sequence[Path]) -> Catalog:
+    """Load every quiz file under one or more root directories. Invalid files are collected in `errors`.
+
+    Within a root, a (theme, lang) pair may only be defined by one file. Across roots, the questions of
+    the same (theme, lang) are merged (e.g. your own questions + an imported set); the first root that
+    gives a title wins. With several roots, paths are reported as `<root name>/<relative path>`."""
+    roots = [directories] if isinstance(directories, Path) else list(directories)
     catalog = Catalog()
-    for path in _quiz_files(directory):
-        rel = path.relative_to(directory).as_posix()
-        try:
+    for root in roots:
+        defined: dict[tuple[str, str], str] = {}  # (theme, lang) -> file, within this root
+        for path in _quiz_files(root):
+            rel = path.relative_to(root).as_posix()
+            if len(roots) > 1:
+                rel = f"{root.name}/{rel}"
             try:
-                data = yaml.safe_load(path.read_text(encoding="utf-8"))
-            except yaml.YAMLError as e:
-                raise QuizError(f"{rel}: invalid YAML ({e})") from e
-            qf = parse_file(data, rel, base_dir=path.parent, root=directory)
-        except QuizError as e:
-            catalog.errors.append((rel, e))
-            continue
-        theme = catalog.themes.setdefault(qf.theme, Theme(qf.theme))
-        if qf.lang in theme.questions:
-            other = theme.sources[qf.lang]
-            catalog.errors.append(
-                (rel, QuizError(f"{rel}: theme '{qf.theme}' in `{qf.lang}` is already defined by {other}"))
-            )
-            continue
-        theme.questions[qf.lang] = list(qf.questions)
-        theme.sources[qf.lang] = rel
-        if qf.title:
-            theme.titles[qf.lang] = qf.title
+                try:
+                    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+                except yaml.YAMLError as e:
+                    raise QuizError(f"{rel}: invalid YAML ({e})") from e
+                qf = parse_file(data, rel)
+            except QuizError as e:
+                catalog.errors.append((rel, e))
+                continue
+            key = (qf.theme, qf.lang)
+            if key in defined:
+                catalog.errors.append(
+                    (rel, QuizError(f"{rel}: theme '{qf.theme}' in `{qf.lang}` is already defined by {defined[key]}"))
+                )
+                continue
+            defined[key] = rel
+            theme = catalog.themes.setdefault(qf.theme, Theme(qf.theme))
+            theme.questions.setdefault(qf.lang, []).extend(qf.questions)
+            theme.sources.setdefault(qf.lang, []).append(rel)
+            if qf.title:
+                theme.titles.setdefault(qf.lang, qf.title)
     catalog.themes = dict(sorted(catalog.themes.items()))
     return catalog
 

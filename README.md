@@ -25,7 +25,8 @@ Socket Mode: no public URL needed, the process just has to run during quizzes.
 With Docker:
 ```bash
 docker build -t quizbot .
-docker run -d --env-file .env -v ./quizzes:/app/quizzes -v ./data:/app/data --name quizbot quizbot
+docker run -d --env-file .env -v ./quizzes:/app/quizzes -v ./quizzes-openquizzdb:/app/quizzes-openquizzdb \
+  -v ./data:/app/data --name quizbot quizbot
 ```
 
 ## Usage
@@ -53,7 +54,18 @@ number of questions, in each language.
 
 Quiz content is **local**: only the `example` theme (`quizzes/example/`, in English and French) is versioned,
 everything else under `quizzes/` is ignored by git. Write your own files, or import French questions from
-OpenQuizzDB (see below). With Docker, `quizzes/` is bind-mounted, so the content lives on the host.
+OpenQuizzDB (see below). With Docker, the quiz folders are bind-mounted, so the content lives on the host.
+
+### Several quiz folders
+
+`QUIZ_DIR` lists one or more folders separated by `:` (`;` on Windows). The default is
+`quizzes:quizzes-openquizzdb`: your own questions, plus the OpenQuizzDB import kept in its own folder.
+Point it at a clone of a separate question repository, for instance `QUIZ_DIR=quizzes:../my-questions:quizzes-openquizzdb`.
+
+- Inside **one** folder, each (theme, language) is defined by a single file; a second one is reported as invalid.
+- **Across** folders, files with the same theme and language add up: `quizzes/fr/history.yaml` and
+  `quizzes-openquizzdb/fr/history.yaml` form one `history` theme. The first folder giving a `title` wins.
+- Missing folders are skipped. With several folders, errors in `/quiz list` show paths as `<folder name>/<path>`.
 
 ### Scheduled games
 
@@ -84,7 +96,7 @@ The bot joins public channels on its own. In a private channel, invite it first 
 
 ## Writing questions
 
-One YAML file per theme and language, **anywhere** under `quizzes/` (any folder layout; hidden files and folders
+One YAML file per theme and language, **anywhere** under a quiz folder (any folder layout; hidden files and folders
 are ignored), for example `quizzes/en/<theme>.yaml` and `quizzes/fr/<theme>.yaml`. Start from
 `quizzes/example/en.yaml`, which uses every field (multiple answers, image, difficulty, source…).
 
@@ -113,22 +125,28 @@ needed. `/quiz list` reports invalid files.
 
 ### Images
 
-Add `image` (and optionally `image_alt`, the alt text) to a question:
+Add `image` (a public http(s) URL) and optionally `image_alt` (the alt text) to a question:
 
 ```yaml
   - question: Which country does this flag belong to?
-    image: ../images/flags/01.png        # local file, relative to the YAML file
-    # image: https://example.com/a.png   # or a public URL
+    image: https://upload.wikimedia.org/wikipedia/commons/thumb/4/4b/Flag_of_Chad.svg/330px-Flag_of_Chad.svg.png
     image_alt: A vertical tricolour flag
     choices: [Romania, Andorra, Chad, Moldova]
     answer: 2
 ```
 
-- **URL**: shown as is. It must be public and reachable by Slack. Beware: the link can give away the answer (`…/fr.png`).
-- **Local file** (png, jpg or gif, inside `quizzes/`): uploaded to Slack when the game starts, without being posted
-  in a channel and under a neutral name. It is cached as long as the file doesn't change. Requires the `files:write` scope.
+- Only URLs are supported (no local files): Slack downloads the image itself, so it must be public, and in a format
+  Slack's image block supports (png, jpg or gif; URLs ending in another extension are rejected).
+- **Wikimedia Commons** is the recommended source: free licenses, stable URLs, and hotlinking is allowed. Use the
+  direct file URL on `upload.wikimedia.org`, not the `commons.wikimedia.org/wiki/File:…` page. SVG files (most flags,
+  logos, maps) must go through their PNG thumbnail: `…/thumb/<a>/<ab>/<File>.svg/330px-<File>.svg.png`
+  (pick a common width such as 330, 500 or 960 px).
+- Check the image's license on its Commons page: public domain needs nothing, CC BY / CC BY-SA images need a credit
+  (put it in the `explanation` or `source`).
+- Beware: the URL can give the answer away (`Flag_of_Chad`) to players who open the image in their browser.
 
-If the upload fails, the starter is warned and the question is asked without an image.
+If Slack can't load the image (broken URL, unsupported format, host rate-limiting), the question is posted without it
+and the starter gets a private warning with the URL.
 
 ## Importing questions from OpenQuizzDB
 
@@ -141,10 +159,13 @@ uv run python -m quizbot.openquizzdb import CINEMA=movies --dry-run
 uv run python -m quizbot.openquizzdb import CINEMA=movies TELEVISION=pop-culture GEOGRAPHIE=geography:Géographie
 ```
 
-- `CATEGORY=theme` writes into the theme's `fr` file (created as `quizzes/fr/<theme>.yaml` if missing, with the
-  optional `:Title`). Options: `--limit N` (quizzes per category), `--refresh` (ignore the cache), `--delay`.
+- Imports go to their own folder, `quizzes-openquizzdb/` (gitignored, `--quiz-dir` to change it), so the
+  CC BY-SA content never mixes with your own questions. The bot merges both into the same themes (see
+  [Several quiz folders](#several-quiz-folders)).
+- `CATEGORY=theme` writes into the theme's `fr` file there (created as `quizzes-openquizzdb/fr/<theme>.yaml` if
+  missing, with the optional `:Title`). Options: `--limit N` (quizzes per category), `--refresh` (ignore the cache), `--delay`.
 - Questions go into a generated block between `# >>> openquizzdb CATEGORY` markers, with the source and license.
-  Re-running an import replaces that block; hand-written questions are untouched and never imported twice.
+  Re-running an import replaces that block; a question already in the file is never imported twice.
 - Choices are shuffled (deterministically), the source anecdote becomes the `explanation` and its Wikipedia link
   the `source` (placeholder links with no article are dropped).
 - Downloads are cached in `.cache/openquizzdb/`.

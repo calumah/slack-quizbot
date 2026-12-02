@@ -20,7 +20,7 @@
   },
   "oauth_config": {
     "scopes": {
-      "bot": ["chat:write", "commands", "channels:join", "files:write"]
+      "bot": ["chat:write", "commands", "channels:join"]
     }
   },
   "settings": {

@@ -8,3 +8,5 @@ data/
 # Quiz content is local (bind-mounted in Docker); only the example theme is versioned.
 quizzes/*
 !quizzes/example/
+# OpenQuizzDB imports (CC BY-SA 4.0), kept apart from your own questions.
+quizzes-openquizzdb/

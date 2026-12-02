@@ -17,7 +17,16 @@ from slack_bolt.async_app import AsyncApp
 from quizbot import i18n, render
 from quizbot.game import Game, VoteResult
 from quizbot.i18n import DEFAULT_CHANNEL_LANG, codes_hint, normalize_lang
-from quizbot.quizzes import QUESTIONS_MAX, QUESTIONS_MIN, Quiz, QuizError, build_quiz, clamp_count, scan
+from quizbot.quizzes import (
+    QUESTIONS_MAX,
+    QUESTIONS_MIN,
+    Quiz,
+    QuizError,
+    build_quiz,
+    clamp_count,
+    parse_dirs,
+    scan,
+)
 from quizbot.runner import Runner
 from quizbot.scheduler import (
     EVERY_DAY,
@@ -35,7 +44,11 @@ load_dotenv()
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("quizbot")
 
-QUIZ_DIR = Path(os.environ.get("QUIZ_DIR", Path(__file__).parent / "quizzes"))
+_HERE = Path(__file__).parent
+# One or more quiz folders, separated by `:` (`;` on Windows). Same (theme, lang) across folders = merged.
+QUIZ_DIRS = parse_dirs(
+    os.environ.get("QUIZ_DIR") or os.pathsep.join(str(_HERE / name) for name in ("quizzes", "quizzes-openquizzdb"))
+)
 SCHEDULE_FILE = Path(os.environ.get("SCHEDULE_FILE", Path(__file__).parent / "data" / "schedules.json"))
 # Time zone in which `/quiz schedule` times are typed.
 QUIZ_TZ = ZoneInfo(os.environ.get("QUIZ_TZ", "Europe/Paris"))
@@ -78,7 +91,7 @@ def _game_lang(lang_arg: str | None, channel: str) -> str:
 
 
 def _build(name: str, game_lang: str, count: int | None) -> Quiz:
-    return build_quiz(scan(QUIZ_DIR), name, game_lang, count, i18n.t(game_lang, "cmd.random_title"))
+    return build_quiz(scan(QUIZ_DIRS), name, game_lang, count, i18n.t(game_lang, "cmd.random_title"))
 
 
 def _start_game(client, channel: str, user: str, quiz: Quiz, game_lang: str) -> Runner:
@@ -164,9 +177,9 @@ async def quiz_command(ack, command, client):
     lang = _channel_lang(channel)
 
     if sub == "list":
-        catalog = scan(QUIZ_DIR)
+        catalog = scan(QUIZ_DIRS)
         if not catalog.themes and not catalog.errors:
-            await ack(i18n.t(lang, "cmd.no_quiz_found", dir=QUIZ_DIR))
+            await ack(i18n.t(lang, "cmd.no_quiz_found", dir=", ".join(map(str, QUIZ_DIRS))))
             return
         def fmt_counts(counts: dict[str, int]) -> str:
             return " · ".join(i18n.t(lang, "cmd.list_count", code=code, n=n) for code, n in counts.items())
@@ -345,7 +358,7 @@ async def vote_action(ack, body, action, client):
 
 
 async def main() -> None:
-    log.info("Quizzes loaded from %s", QUIZ_DIR)
+    log.info("Quizzes loaded from %s", ", ".join(map(str, QUIZ_DIRS)))
     scheduler.load()
     log.info("%d scheduled game(s) loaded from %s", len(scheduler.entries), SCHEDULE_FILE)
     handler = AsyncSocketModeHandler(app, os.environ["SLACK_APP_TOKEN"])

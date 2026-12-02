@@ -15,7 +15,7 @@ questions:
     time: 15
 
   - question: À quel pays appartient ce drapeau ?
-    image: images/flag.png
+    image: https://upload.wikimedia.org/wikipedia/commons/thumb/4/4b/Flag_of_Chad.svg/330px-Flag_of_Chad.svg.png
     image_alt: Un drapeau tricolore vertical
     choices: [Roumanie, Andorre, Tchad, Moldavie]
     answer: 2

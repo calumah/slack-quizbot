@@ -53,9 +53,9 @@ MESSAGES: dict[str, dict[str, str]] = {
         "vote.too_late": "⏱️ Trop tard, le vote est clos pour cette question !",
         "vote.no_game": "Ce quiz est terminé.",
         # runner (errors)
-        "runner.images_failed": (
-            "⚠️ Images non envoyées (scope `files:write` manquant ?) : {names}. "
-            "Les questions concernées seront posées sans image."
+        "runner.image_failed": (
+            "⚠️ Slack n'a pas pu charger l'image de la question {n} (<{url}>) : "
+            "elle est posée sans image. Vérifie que l'URL est publique et pointe vers un png, jpg ou gif."
         ),
         "runner.cannot_post": "Je ne peux pas poster dans ce channel. Invite-moi d'abord avec `/invite @QuizBot`.",
         "runner.error_slack": "Le quiz s'est arrêté sur une erreur Slack : `{err}`",
@@ -167,9 +167,9 @@ MESSAGES: dict[str, dict[str, str]] = {
         "vote.too_late": "⏱️ Too late, voting is closed for this question!",
         "vote.no_game": "This quiz is over.",
         # runner (errors)
-        "runner.images_failed": (
-            "⚠️ Images not uploaded (missing `files:write` scope?): {names}. "
-            "The affected questions will be asked without an image."
+        "runner.image_failed": (
+            "⚠️ Slack couldn't load the image of question {n} (<{url}>): "
+            "it is asked without it. Check that the URL is public and points to a png, jpg or gif."
         ),
         "runner.cannot_post": "I can't post in this channel. Invite me first with `/invite @QuizBot`.",
         "runner.error_slack": "The quiz stopped on a Slack error: `{err}`",
