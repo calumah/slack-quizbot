@@ -33,7 +33,8 @@ def _question_blocks(lang="en", **extra):
     return json.dumps(blocks, ensure_ascii=False)
 
 
-def test_question_shows_difficulty_badge_only_when_set():
+def test_question_always_shows_a_difficulty_badge():
     assert "🔴 Hard ×1.5" in _question_blocks(difficulty="hard")
     assert "🟢 Facile ×0,75" in _question_blocks(lang="fr", difficulty="easy")
-    assert "🟡" not in _question_blocks()
+    assert "⚪ Undetermined difficulty" in _question_blocks()
+    assert "⚪ Difficulté indéterminée" in _question_blocks(lang="fr")

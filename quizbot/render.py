@@ -55,9 +55,9 @@ def _countdown(remaining: float, total: int) -> str:
 
 
 def _difficulty(q: Question, lang: str) -> str:
-    """`🔴 Hard ×1.5` badge, or "" when the question has no difficulty set."""
+    """`🔴 Hard ×1.5` badge; `⚪ Undetermined` when the question has no difficulty (scored as medium)."""
     if not q.difficulty:
-        return ""
+        return f"⚪ {t(lang, 'difficulty.unset')}"
     mult = f"{DIFFICULTY_MULTIPLIERS[q.difficulty]:g}"
     if lang == "fr":
         mult = mult.replace(".", ",")

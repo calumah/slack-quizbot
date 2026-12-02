@@ -130,7 +130,8 @@ questions:
 
 `choices` can hold up to 10 answers (buttons A to J): 6 choices make a hard question harder to guess.
 `difficulty` multiplies the speed points (easy ×0.75, medium ×1, hard ×1.5; unset counts as medium, the streak
-bonus is not multiplied) and shows a badge (🟢 / 🟡 / 🔴) under the question when it is set.
+bonus is not multiplied) and shows a badge under the question: 🟢 / 🟡 / 🔴, or ⚪ "Undetermined difficulty" when it is not set. Set it on
+every question (or as the file default).
 
 A second file with the same `theme` and `lang` is rejected. Files are re-read on every command, so no restart is
 needed. `/quiz list` reports invalid files.

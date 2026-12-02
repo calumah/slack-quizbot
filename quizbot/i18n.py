@@ -39,6 +39,7 @@ MESSAGES: dict[str, dict[str, str]] = {
         "difficulty.easy": "Facile",
         "difficulty.medium": "Moyen",
         "difficulty.hard": "Difficile",
+        "difficulty.unset": "Difficulté indéterminée",
         # leaderboard
         "leaderboard.fallback": "🏆 Classement : {title}",
         "leaderboard.title_final": "🏆 Classement final",
@@ -153,6 +154,7 @@ MESSAGES: dict[str, dict[str, str]] = {
         "difficulty.easy": "Easy",
         "difficulty.medium": "Medium",
         "difficulty.hard": "Hard",
+        "difficulty.unset": "Undetermined difficulty",
         # leaderboard
         "leaderboard.fallback": "🏆 Leaderboard: {title}",
         "leaderboard.title_final": "🏆 Final leaderboard",

@@ -51,7 +51,7 @@ votes stay secret until the timer ends, then answers, winners and a speed-based 
 - Quiz YAML fields: `theme` (required id, `[a-z0-9-]`), `lang` (required, `en`/`fr`), `title` (optional, per lang),
   `time_per_question` (>= 5, default 20 s), `difficulty` (file default), `questions[]` with `question`, `choices` (2–10), `answer` (index or list),
   optional `time` (overrides `time_per_question`), `difficulty` (`easy`/`medium`/`hard` → speed points ×0.75/×1/×1.5,
-  unset = medium, badge shown only when set; `DIFFICULTY_MULTIPLIERS` in `quizzes.py`), `explanation`, `source` (http(s) URL, rendered as a
+  unset = scored as medium, badge always shown, ⚪ "undetermined" when unset; `DIFFICULTY_MULTIPLIERS` in `quizzes.py`), `explanation`, `source` (http(s) URL, rendered as a
   localized "Learn more" link at reveal), `image` (public http(s) URL only, no local files;
   extension, if any, must be png/jpg/gif; prefer Wikimedia Commons PNG thumbnails `upload.wikimedia.org/.../330px-X.svg.png`), `image_alt`. A second file for the same (theme, lang) in the same root is reported as invalid; across roots they merge.
 - Quiz content outside `quizzes/example/` is local (not in the repo): don't assume which themes exist.
