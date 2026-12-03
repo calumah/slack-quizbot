@@ -51,7 +51,7 @@ def test_test_fixtures_are_valid():
 
 def test_local_quizzes_are_all_valid():
     """Whatever is in the local, unversioned quiz folders (default `QUIZ_DIR`) must at least be valid."""
-    assert scan([ROOT / "quizzes", ROOT / "quizbot-database" / "quizzes", ROOT / "quizzes-openquizzdb"]).errors == []
+    assert scan([ROOT / "quizzes", ROOT / "quizbot-database" / "quizzes"]).errors == []
 
 
 def test_scan_is_recursive_and_groups_by_theme_and_lang(tmp_path):

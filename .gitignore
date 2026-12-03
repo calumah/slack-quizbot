@@ -10,5 +10,5 @@ quizzes/*
 !quizzes/example/
 # Clone of the open question database (its own git repo, CC BY 4.0).
 quizbot-database/
-# OpenQuizzDB imports (CC BY-SA 4.0), kept apart from your own questions.
+# Optional local folder of old OpenQuizzDB imports (CC BY-SA 4.0): add it to QUIZ_DIR in .env if you keep one.
 quizzes-openquizzdb/

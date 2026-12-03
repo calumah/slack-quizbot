@@ -26,7 +26,7 @@ With Docker:
 ```bash
 docker build -t quizbot .
 docker run -d --env-file .env -v ./quizzes:/app/quizzes -v ./quizbot-database/quizzes:/app/quizbot-database/quizzes \
-  -v ./quizzes-openquizzdb:/app/quizzes-openquizzdb -v ./data:/app/data --name quizbot quizbot
+  -v ./data:/app/data --name quizbot quizbot
 ```
 
 ## Usage
@@ -68,14 +68,12 @@ a `git pull` in `quizbot-database/` is picked up without restarting (files are r
 ### Several quiz folders
 
 `QUIZ_DIR` lists one or more folders separated by `:` (`;` on Windows). The default is
-`quizzes:quizbot-database/quizzes:quizzes-openquizzdb`: the example and your local files, the open question
-database, and a legacy folder of imported OpenQuizzDB questions (optional, read if present; the importer was
-removed). A clone elsewhere works too:
+`quizzes:quizbot-database/quizzes`: the example and your local files, and the open question database. A clone elsewhere works too:
 `QUIZ_DIR=quizzes:../quizbot-database/quizzes`.
 
 - **Only the content of a file matters.** Every YAML file, in any folder, sub-folder or root, is merged by its
   `theme` and `lang` fields: `quizbot-database/quizzes/fr/history/a1.yaml`, `…/history/b2.yaml` and
-  `quizzes-openquizzdb/fr/history.yaml` form one `history` theme. Folders and file names are just conventions.
+  `quizzes/fr/history.yaml` form one `history` theme. Folders and file names are just conventions.
 - The first file giving a `title` (folders in `QUIZ_DIR` order, then path order) wins.
 - Files in a language the bot can't play yet (e.g. `lang: es`) are skipped, not reported as errors.
 - Missing folders are skipped. With several folders, errors in `/quiz list` show paths relative to their common parent.
@@ -195,5 +193,3 @@ QuizBot is free software: you can redistribute it and/or modify it under the ter
 of the License, or (at your option) any later version. It is distributed WITHOUT ANY WARRANTY; see the
 [LICENSE](LICENSE) file for details.
 
-Questions previously imported from OpenQuizzDB (local `quizzes-openquizzdb/` folder, if you still have one) are
-not part of the repository and remain under their own license, CC BY-SA 4.0.

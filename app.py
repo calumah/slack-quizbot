@@ -46,7 +46,7 @@ log = logging.getLogger("quizbot")
 _HERE = Path(__file__).parent
 # One or more quiz folders, separated by `:` (`;` on Windows). Same (theme, lang) across folders = merged.
 QUIZ_DIRS = parse_dirs(
-    os.environ.get("QUIZ_DIR") or os.pathsep.join(str(_HERE / name) for name in ("quizzes", "quizbot-database/quizzes", "quizzes-openquizzdb"))
+    os.environ.get("QUIZ_DIR") or os.pathsep.join(str(_HERE / name) for name in ("quizzes", "quizbot-database/quizzes"))
 )
 SCHEDULE_FILE = Path(os.environ.get("SCHEDULE_FILE", Path(__file__).parent / "data" / "schedules.json"))
 # Time zone in which `/quiz schedule` times are typed.
