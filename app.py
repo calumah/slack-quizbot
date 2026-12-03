@@ -182,7 +182,7 @@ async def quiz_command(ack, command, client):
             await ack(i18n.t(lang, "cmd.no_quiz_found", dir=", ".join(map(str, QUIZ_DIRS))))
             return
         def fmt_counts(counts: dict[str, int]) -> str:
-            return " · ".join(i18n.t(lang, "cmd.list_count", code=code, n=n) for code, n in counts.items())
+            return " / ".join(i18n.t(lang, "cmd.list_count", code=code, n=n) for code, n in counts.items())
 
         lines = []
         for theme in catalog.themes.values():

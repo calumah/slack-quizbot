@@ -96,7 +96,7 @@ async def test_command_list_and_errors():
     try:
         await app.quiz_command(ack, {**cmd, "text": "list"}, None)
         assert "`movies`" in ack.args[0]
-        assert "`en` 15" in ack.args[0]
+        assert "en: *15*" in ack.args[0]
         assert "*Total* :" in ack.args[0]  # replies default to French
         await app.quiz_command(ack, {**cmd, "text": "start nope"}, None)
         assert "not found" in ack.args[0]

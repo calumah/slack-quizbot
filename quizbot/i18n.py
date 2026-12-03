@@ -71,7 +71,7 @@ MESSAGES: dict[str, dict[str, str]] = {
         "cmd.no_quiz_found": "Aucun quiz trouvé dans `{dir}`.",
         "cmd.list_header": "*Thèmes disponibles* (nombre de questions par langue)",
         "cmd.list_item": "• `{name}` : {title} — {counts}",
-        "cmd.list_count": "`{code}` {n}",
+        "cmd.list_count": "{code}: *{n}*",
         "cmd.list_item_invalid": "• `{name}` ⚠️ _invalide : {err}_",
         "cmd.list_total": "*Total* : {themes} thème(s) — {counts}",
         "cmd.list_footer": (
@@ -193,7 +193,7 @@ MESSAGES: dict[str, dict[str, str]] = {
         "cmd.no_quiz_found": "No quiz found in `{dir}`.",
         "cmd.list_header": "*Available themes* (questions per language)",
         "cmd.list_item": "• `{name}`: {title} — {counts}",
-        "cmd.list_count": "`{code}` {n}",
+        "cmd.list_count": "{code}: *{n}*",
         "cmd.list_item_invalid": "• `{name}` ⚠️ _invalid: {err}_",
         "cmd.list_total": "*Total*: {themes} theme(s) — {counts}",
         "cmd.list_footer": (
