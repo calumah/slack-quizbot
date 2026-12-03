@@ -62,15 +62,15 @@ The open question set is a separate repository, [quizbot-database](https://githu
 git clone https://github.com/calumah/quizbot-database.git   # gitignored here, part of the default QUIZ_DIR
 ```
 
-You can also add local files under `quizzes/` (gitignored, except `example/`), or import French questions from
-OpenQuizzDB (see below). With Docker, the quiz folders are bind-mounted, so the content lives on the host and
+You can also add local files under `quizzes/` (gitignored, except `example/`). With Docker, the quiz folders are bind-mounted, so the content lives on the host and
 a `git pull` in `quizbot-database/` is picked up without restarting (files are re-read on every command).
 
 ### Several quiz folders
 
 `QUIZ_DIR` lists one or more folders separated by `:` (`;` on Windows). The default is
 `quizzes:quizbot-database/quizzes:quizzes-openquizzdb`: the example and your local files, the open question
-database, and the OpenQuizzDB import kept in its own folder. A clone elsewhere works too:
+database, and a legacy folder of imported OpenQuizzDB questions (optional, read if present; the importer was
+removed). A clone elsewhere works too:
 `QUIZ_DIR=quizzes:../quizbot-database/quizzes`.
 
 - **Only the content of a file matters.** Every YAML file, in any folder, sub-folder or root, is merged by its
@@ -171,31 +171,6 @@ Add `image` (a public http(s) URL) and optionally `image_alt` (the alt text) to 
 If Slack can't load the image (broken URL, unsupported format, host rate-limiting), the question is posted without it
 and the starter gets a private warning with the URL.
 
-## Importing questions from OpenQuizzDB
-
-[OpenQuizzDB](https://www.openquizzdb.org) publishes ~650 French quizzes (4 questions each), grouped in categories,
-under the **CC BY-SA 4.0** license. An importer converts them into our format:
-
-```bash
-uv run python -m quizbot.openquizzdb list                       # categories and their size
-uv run python -m quizbot.openquizzdb import CINEMA=movies --dry-run
-uv run python -m quizbot.openquizzdb import CINEMA=movies TELEVISION=pop-culture GEOGRAPHIE=geography:Géographie
-```
-
-- Imports go to their own folder, `quizzes-openquizzdb/` (gitignored, `--quiz-dir` to change it), so the
-  CC BY-SA content never mixes with your own questions. The bot merges both into the same themes (see
-  [Several quiz folders](#several-quiz-folders)).
-- `CATEGORY=theme` writes into the theme's `fr` file there (created as `quizzes-openquizzdb/fr/<theme>.yaml` if
-  missing, with the optional `:Title`). Options: `--limit N` (quizzes per category), `--refresh` (ignore the cache), `--delay`.
-- Questions go into a generated block between `# >>> openquizzdb CATEGORY` markers, with the source and license.
-  Re-running an import replaces that block; a question already in the file is never imported twice.
-- Choices are shuffled (deterministically), the source anecdote becomes the `explanation` and its Wikipedia link
-  the `source` (placeholder links with no article are dropped).
-- Downloads are cached in `.cache/openquizzdb/`.
-
-**License:** imported questions remain CC BY-SA 4.0: keep the attribution comments, and share any redistributed
-quiz file containing them under the same license.
-
 ## Development
 
 ```bash
@@ -209,7 +184,6 @@ uv run ruff check .
 - `quizbot/runner.py`: game flow (post, timer, reveal)
 - `quizbot/scheduler.py`: scheduled games (time parsing, JSON persistence, reminder and start)
 - `quizbot/i18n.py`: bot messages in English and French
-- `quizbot/openquizzdb.py`: OpenQuizzDB importer (CLI)
 - `app.py`: Bolt handlers (`/quiz`, button clicks)
 
 Game state is kept in memory: restarting the process interrupts running games.
@@ -221,5 +195,5 @@ QuizBot is free software: you can redistribute it and/or modify it under the ter
 of the License, or (at your option) any later version. It is distributed WITHOUT ANY WARRANTY; see the
 [LICENSE](LICENSE) file for details.
 
-Questions imported from OpenQuizzDB are not part of the repository and remain under their own license,
-CC BY-SA 4.0 (see [Importing questions from OpenQuizzDB](#importing-questions-from-openquizzdb)).
+Questions previously imported from OpenQuizzDB (local `quizzes-openquizzdb/` folder, if you still have one) are
+not part of the repository and remain under their own license, CC BY-SA 4.0.
