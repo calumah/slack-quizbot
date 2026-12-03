@@ -315,3 +315,14 @@ def test_difficulty_per_file_and_per_question():
 def test_invalid_difficulty(data):
     with pytest.raises(QuizError, match="difficulty"):
         parse_quiz(data, "t")
+
+
+def test_example_theme_is_hidden_but_playable(tmp_path):
+    _write(tmp_path / "example.yaml", "example", "en", 5)
+    _write(tmp_path / "movies.yaml", "movies", "en", 6)
+    catalog = scan(tmp_path)
+    assert list(catalog.visible()) == ["movies"]
+    assert catalog.counts() == {"en": 6}  # totals ignore the hidden theme
+    assert build_quiz(catalog, "example", "en", 5, "t").name == "example"  # still playable by name
+    random_quiz = build_quiz(catalog, "random", "en", 25, "t")
+    assert len(random_quiz.questions) == 6  # random games never draw from it

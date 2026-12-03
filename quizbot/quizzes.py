@@ -38,6 +38,8 @@ DIFFICULTY_MULTIPLIERS = {"easy": 0.75, "medium": 1.0, "hard": 1.5}
 RANDOM_KEYWORDS = frozenset({"random", "aleatoire", "aléatoire", "alea"})
 
 THEME_ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
+# Debug/demo themes: playable by name, but hidden from `/quiz list` and never drawn by a random game.
+HIDDEN_THEMES = frozenset({"example"})
 # A well-formed language code (`es`, `pt-BR`): files in a language the bot can't play yet are skipped, not errors.
 LANG_CODE_RE = re.compile(r"^[a-z]{2,3}([-_][A-Za-z0-9]+)?$")
 
@@ -241,10 +243,14 @@ class Catalog:
                 return theme
         return None
 
+    def visible(self) -> dict[str, Theme]:
+        """The themes listed to players and used by random games (everything but HIDDEN_THEMES)."""
+        return {tid: theme for tid, theme in self.themes.items() if tid not in HIDDEN_THEMES}
+
     def counts(self) -> dict[str, int]:
-        """Total number of questions per language, across every theme."""
+        """Total number of questions per language, across every visible theme."""
         totals: dict[str, int] = {}
-        for theme in self.themes.values():
+        for theme in self.visible().values():
             for lang, n in theme.counts().items():
                 totals[lang] = totals.get(lang, 0) + n
         return dict(sorted(totals.items()))
@@ -331,7 +337,7 @@ def build_quiz(catalog: Catalog, name: str, lang: str, count: int | None, random
     """A game of `count` questions (clamped, 10 by default) drawn at random from theme `name`
     in `lang`, or from every theme for the random keyword. Fewer if not enough exist."""
     if is_random_name(name):
-        pool = [q for theme in catalog.themes.values() for q in theme.questions.get(lang, [])]
+        pool = [q for theme in catalog.visible().values() for q in theme.questions.get(lang, [])]
         if not pool:
             raise QuizError(f"No question available in `{lang}` for a random quiz.")
         quiz_name, title = "random", random_title

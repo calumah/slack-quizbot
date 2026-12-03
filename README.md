@@ -53,6 +53,8 @@ English and French questions are written independently: a theme doesn't need the
 number of questions, in each language.
 
 Questions don't live in this repository (only the `example` theme in `quizzes/example/`, in English and French).
+The `example` theme is a debug/demo theme: hidden from `/quiz list` and never drawn by `random`, but
+`/quiz start example` still works (`HIDDEN_THEMES` in `quizbot/quizzes.py`).
 The open question set is a separate repository, [quizbot-database](https://github.com/calumah/quizbot-database)
 (CC BY 4.0, any language, with its own validation script). Clone it inside the bot folder:
 

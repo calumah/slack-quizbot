@@ -184,16 +184,17 @@ async def quiz_command(ack, command, client):
         def fmt_counts(counts: dict[str, int]) -> str:
             return " / ".join(i18n.t(lang, "cmd.list_count", code=code, n=n) for code, n in counts.items())
 
+        themes = catalog.visible()  # the example theme stays playable by name, but isn't listed
         lines = []
-        for theme in catalog.themes.values():
+        for theme in themes.values():
             lines.append(
                 i18n.t(lang, "cmd.list_item", name=theme.id, title=theme.title(lang), counts=fmt_counts(theme.counts()))
             )
         for path, err in catalog.errors:
             lines.append(i18n.t(lang, "cmd.list_item_invalid", name=path, err=err))
-        if catalog.themes:
+        if themes:
             lines.append(
-                "\n" + i18n.t(lang, "cmd.list_total", themes=len(catalog.themes), counts=fmt_counts(catalog.counts()))
+                "\n" + i18n.t(lang, "cmd.list_total", themes=len(themes), counts=fmt_counts(catalog.counts()))
             )
         footer = i18n.t(lang, "cmd.list_footer", min=QUESTIONS_MIN, max=QUESTIONS_MAX)
         await ack(i18n.t(lang, "cmd.list_header") + "\n" + "\n".join(lines) + footer)
